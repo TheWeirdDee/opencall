@@ -27,6 +27,9 @@ const security = [
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@opencall/shared"],
+  // Next 16.5 writes AGENTS.md into the app on `next dev`; this repo does not track it.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   poweredByHeader: false,
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }];

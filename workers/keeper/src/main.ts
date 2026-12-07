@@ -20,13 +20,18 @@ import type { Network } from "@opencall/shared";
 
 const env = parseEnv(
   baseEnvSchema.extend({
-    DEVNET_KEEPER_KEYPAIR_SECRET: z.string().min(1, "DEVNET_KEEPER_KEYPAIR_SECRET is required"),
+    DEVNET_KEEPER_KEYPAIR_SECRET: z.string().optional().transform((v) => (v && v.trim() ? v.trim() : undefined)),
     KEEPER_INTERVAL_MS: z.coerce.number().int().min(2000).default(15_000),
   }),
 );
 const core = createCore(env, "keeper", 5);
 const network: Network = "devnet";
-const payer = keypairFromSecret(env.DEVNET_KEEPER_KEYPAIR_SECRET);
+// A deployment must have a key. Locally the keeper stays off without one, and launches can
+// still be submitted by anyone from the campaign page, because launch is permissionless.
+if (!env.DEVNET_KEEPER_KEYPAIR_SECRET && env.NODE_ENV === "production") {
+  throw new Error("Invalid environment: DEVNET_KEEPER_KEYPAIR_SECRET is required in production");
+}
+const payer = env.DEVNET_KEEPER_KEYPAIR_SECRET ? keypairFromSecret(env.DEVNET_KEEPER_KEYPAIR_SECRET) : null;
 const owner = `${hostname()}:${process.pid}`;
 let stopping = false;
 
@@ -50,14 +55,14 @@ async function tick() {
   for (let i = 0; i < 10 && !stopping; i++) {
     const job = await claimJob(core, network, "launch", owner);
     if (!job) break;
-    const outcome = await runLaunchJob(core, job, payer);
+    const outcome = await runLaunchJob(core, job, payer!);
     core.log.info({ campaignId: job.campaignId, jobId: job.id, outcome }, "launch job processed");
   }
 
-  const balance = await core.protocol(network).call((c) => c.getBalance(payer.publicKey));
+  const balance = await core.protocol(network).call((c) => c.getBalance(payer!.publicKey));
   if (balance < MIN_KEEPER_LAMPORTS) core.log.error({ balance }, "ALERT keeper SOL balance is too low");
   await heartbeat(core, network, "keeper", true, {
-    payer: payer.publicKey.toBase58(),
+    payer: payer!.publicKey.toBase58(),
     lamports: balance,
     lowBalance: balance < MIN_KEEPER_LAMPORTS,
     releaseSha: core.releaseSha,
@@ -65,6 +70,13 @@ async function tick() {
 }
 
 async function main() {
+  if (!payer) {
+    core.log.warn(
+      "keeper disabled: DEVNET_KEEPER_KEYPAIR_SECRET is not set. Automatic launches are off; anyone can still launch an eligible campaign from its page.",
+    );
+    await core.close();
+    return;
+  }
   await core.protocol(network).verifyDeployment();
   core.log.info({ payer: payer.publicKey.toBase58(), owner }, "keeper started");
   while (!stopping) {
