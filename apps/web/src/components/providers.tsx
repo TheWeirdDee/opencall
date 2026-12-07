@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Buffer } from "buffer";
 import bs58 from "bs58";
-import { COPY, type MeDto, type Network } from "@opencall/shared";
+import { COPY, NETWORKS, explorerTxUrl, formatUnits, type ConfigDto, type MeDto, type Network, type StarterKitDto } from "@opencall/shared";
 import { ApiError, get, send, setCsrf } from "@/lib/api";
 import { discoverWallets, loadBurner, type Available, type SigningWallet } from "@/lib/wallets";
 
@@ -26,7 +26,17 @@ interface WalletState {
   ensureSession(): Promise<MeDto>;
   chooserOpen: boolean;
   setChooserOpen(open: boolean): void;
+  config: ConfigDto | null;
+  /** The devnet starter kit for the signed-in wallet, when the deployment offers one. */
+  kit: KitState;
+  claimKit(): Promise<StarterKitDto | null>;
 }
+
+export type KitState =
+  | { phase: "idle" }
+  | { phase: "sending" }
+  | { phase: "done"; result: StarterKitDto }
+  | { phase: "failed"; message: string };
 
 const WalletContext = createContext<WalletState | null>(null);
 const LAST_WALLET = "opencall:last-wallet";
@@ -61,6 +71,32 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
     staleTime: 60_000,
   });
 
+  const configQuery = useQuery({
+    queryKey: ["config", network],
+    queryFn: () => get<ConfigDto>(network, "/config"),
+    staleTime: 5 * 60_000,
+  });
+  const [kit, setKit] = useState<KitState>({ phase: "idle" });
+  const kitBusy = useRef(false);
+
+  // Test SOL and test collateral, once per wallet. The server refuses repeats.
+  const claimKit = useCallback(async (): Promise<StarterKitDto | null> => {
+    if (network !== "devnet" || kitBusy.current) return null;
+    kitBusy.current = true;
+    setKit({ phase: "sending" });
+    try {
+      const result = await send<StarterKitDto>(network, "POST", "/faucet/starter-kit");
+      setKit({ phase: "done", result });
+      await queryClient.invalidateQueries({ queryKey: ["balances"] });
+      return result;
+    } catch (e) {
+      setKit({ phase: "failed", message: (e as Error).message });
+      throw e;
+    } finally {
+      kitBusy.current = false;
+    }
+  }, [network, queryClient]);
+
   useEffect(() => discoverWallets(network, setAvailable), [network]);
 
   // Restore the last wallet without prompting: the test wallet directly, others only silently.
@@ -79,7 +115,7 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
     const option = available.find((a) => a.id === last);
     if (option) {
       restored.current = true;
-      option.connect().then(setWallet).catch(() => {});
+      option.connect(true).then(setWallet).catch(() => {});
     }
   }, [available, network]);
 
@@ -100,9 +136,13 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
         });
         setCsrf(verified.csrfToken);
         const me = await get<MeDto>(network, "/me");
+        // Cancel old responses before clearing data from the previous account.
+        await queryClient.cancelQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
+        queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
         queryClient.setQueryData(["me", network], me);
-        // Anything cached for another account must not leak into this one.
-        await queryClient.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "me" });
+        setKit({ phase: "idle" });
+        const config = queryClient.getQueryData<ConfigDto>(["config", network]) ?? (await get<ConfigDto>(network, "/config").catch(() => null));
+        if (network === "devnet" && config?.starterKit) void claimKit().catch(() => {});
         return me;
       } catch (e) {
         const message = declined(e) ? "You cancelled the sign-in request." : (e as Error).message;
@@ -112,7 +152,7 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
         setSigningIn(false);
       }
     },
-    [network, queryClient],
+    [network, queryClient, claimKit],
   );
 
   const connect = useCallback(
@@ -145,7 +185,9 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
     setCsrf("");
     localStorage.removeItem(LAST_WALLET);
     queryClient.setQueryData(["me", network], null);
-    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[1] === "private" });
+    await queryClient.cancelQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
+    setKit({ phase: "idle" });
   }, [network, queryClient, wallet]);
 
   const ensureSession = useCallback(async () => {
@@ -172,10 +214,59 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
       ensureSession,
       chooserOpen,
       setChooserOpen,
+      config: configQuery.data ?? null,
+      kit,
+      claimKit,
     }),
-    [network, wallet, available, meQuery.data, meQuery.isLoading, signingIn, error, connect, disconnect, ensureSession, chooserOpen],
+    [network, wallet, available, meQuery.data, meQuery.isLoading, signingIn, error, connect, disconnect, ensureSession, chooserOpen, configQuery.data, kit, claimKit],
   );
-  return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
+  return (
+    <WalletContext.Provider value={value}>
+      {children}
+      <KitNotice network={network} kit={kit} symbol={configQuery.data?.collateralSymbol ?? NETWORKS[network].collateralSymbol} onClose={() => setKit({ phase: "idle" })} />
+    </WalletContext.Provider>
+  );
+}
+
+/** The collateral symbol for this deployment, for example mUSDC or tUSDC on devnet. */
+export function useUnit(): string {
+  const { network, config } = useWallet();
+  return config?.collateralSymbol ?? NETWORKS[network].collateralSymbol;
+}
+
+function KitNotice({ network, kit, symbol, onClose }: { network: Network; kit: KitState; symbol: string; onClose(): void }) {
+  useEffect(() => {
+    if (kit.phase !== "done") return;
+    const timer = setTimeout(onClose, 12_000);
+    return () => clearTimeout(timer);
+  }, [kit, onClose]);
+  if (kit.phase !== "sending" && !(kit.phase === "done" && kit.result.status === "sent")) return null;
+  return (
+    <div role="status" aria-live="polite" className="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-1 rounded-xl border border-lime/40 bg-panel p-4 text-sm shadow-2xl sm:right-6 sm:left-auto sm:mx-0">
+      {kit.phase === "sending" ? (
+        <p className="text-ink">Sending your starter kit: test SOL for fees and test {symbol}.</p>
+      ) : (
+        <>
+          <p className="font-medium text-ink">Starter kit sent</p>
+          <p className="text-muted">
+            {kit.result.lamports !== "0" && `${formatUnits(kit.result.lamports, 9)} SOL`}
+            {kit.result.lamports !== "0" && kit.result.collateralRaw !== "0" && " and "}
+            {kit.result.collateralRaw !== "0" && `${formatUnits(kit.result.collateralRaw)} ${symbol}`} arrived in your wallet. Test tokens have no value.
+          </p>
+          <div className="flex items-center justify-between gap-3">
+            {kit.result.signature && (
+              <a className="text-lime underline underline-offset-4" href={explorerTxUrl(network, kit.result.signature)} target="_blank" rel="noopener noreferrer">
+                View transaction
+              </a>
+            )}
+            <button type="button" className="rounded-md px-2 py-1 text-muted hover:text-ink" onClick={onClose}>
+              Dismiss
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export function declined(error: unknown): boolean {

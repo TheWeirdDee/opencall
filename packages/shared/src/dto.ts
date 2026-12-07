@@ -26,7 +26,16 @@ export interface ConfigDto extends NetworkConfig {
   writesPausedReason: string | null;
   appOrigin: string;
   faucetUrl: string | null;
+  /** Test SOL and test collateral sent once to a newly signed-in devnet wallet, when enabled. */
+  starterKit: { lamports: number; collateralRaw: number } | null;
   releaseSha: string;
+}
+
+export interface StarterKitDto {
+  status: "sent" | "not_needed" | "already_claimed";
+  signature: string | null;
+  lamports: string;
+  collateralRaw: string;
 }
 
 export interface MeDto {

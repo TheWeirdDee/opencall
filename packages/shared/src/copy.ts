@@ -1,9 +1,9 @@
-// Exact product copy (PRD §7.5). Interpolated values must come from validated state.
+// Shared product copy. Interpolated values must come from validated state.
 export const COPY = {
   connect: "Connect a wallet to continue.",
   authenticate: "Sign this message to verify your wallet. It does not move funds.",
   wrongNetwork: (network: string) => `This campaign is on ${network}. Switch networks before signing.`,
-  demoBalance: (amount: string) => `Test balance: ${amount} mUSDC. Test tokens have no monetary value.`,
+  demoBalance: (amount: string, symbol = "mUSDC") => `Test balance: ${amount} ${symbol}. Test tokens have no monetary value.`,
   faucetPending: "Requesting test funds. Waiting for the faucet transaction.",
   faucetLimited: (time: string) => `The faucet is rate-limited. Try again in ${time}.`,
   insufficient: (amount: string, unit: string) => `Your available balance is ${amount} ${unit}. Enter a smaller amount.`,

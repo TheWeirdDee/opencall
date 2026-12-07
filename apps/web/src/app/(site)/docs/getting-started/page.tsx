@@ -17,8 +17,8 @@ export default function GettingStarted() {
       <p>OpenCall asks you to sign a short message. It proves you control the wallet and does not move funds. Your session lasts up to 24 hours and ends after 30 minutes idle.</p>
       <h2>3. Get test funds</h2>
       <p>
-        Press <strong>Get test funds</strong>. Your browser asks the PREDICT devnet faucet for test mUSDC. The faucet limits claims per wallet and per network address, and has a daily cap; if it
-        is limited, the page tells you when to retry. You also need a little devnet SOL for network fees.
+        The first time a wallet signs in on devnet, OpenCall sends it a starter kit: a little devnet SOL for network fees and test collateral to commit and trade with. Each wallet gets one
+        kit, and kits are limited per network address and per day. If the kit is not sent automatically, press <strong>Get starter kit</strong> on the Try page. Test tokens have no value.
       </p>
       <h2>4. Take part</h2>
       <ul>

@@ -10,6 +10,7 @@ import { createStore } from "./storage";
 import { authRoutes } from "./routes/auth";
 import { campaignRoutes } from "./routes/campaigns";
 import { engagementRoutes } from "./routes/engagement";
+import { faucetRoutes } from "./routes/faucet";
 import { insightRoutes } from "./routes/insights";
 import { requestRoutes } from "./routes/requests";
 import { resolutionRoutes } from "./routes/resolution";
@@ -81,6 +82,7 @@ export async function buildApp(core: Core, config: ApiConfig): Promise<FastifyIn
       resolutionRoutes(scoped, ctx);
       insightRoutes(scoped, ctx);
       engagementRoutes(scoped, ctx, store);
+      faucetRoutes(scoped, ctx);
     },
     { prefix: "/api/v1/:network" },
   );

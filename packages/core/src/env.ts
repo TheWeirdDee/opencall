@@ -19,6 +19,8 @@ export const baseEnvSchema = z.object({
   DEVNET_RPC_PRIMARY: optional,
   DEVNET_RPC_SECONDARY: optional,
   DEVNET_COLLATERAL_MINT: optional,
+  /** Display symbol when DEVNET_COLLATERAL_MINT is a test token, for example tUSDC. */
+  DEVNET_COLLATERAL_SYMBOL: optional,
   MAINNET_RPC_PRIMARY: optional,
   MAINNET_RPC_SECONDARY: optional,
   MAINNET_COLLATERAL_MINT: optional,

@@ -35,7 +35,8 @@ export default function Privacy() {
       <h2>Services involved</h2>
       <p>
         The application is hosted on cloud infrastructure that keeps standard request logs, including IP addresses, for security and debugging. Solana RPC providers see the reads and transactions
-        your browser and OpenCall&apos;s servers send. The devnet faucet is called from your browser and sees your IP address and wallet address.
+        your browser and OpenCall&apos;s servers send. When OpenCall sends a devnet starter kit, it records the wallet address, the transaction and a salted hash of your IP address, used only
+        to limit kits per network address.
       </p>
 
       <h2>Deletion</h2>

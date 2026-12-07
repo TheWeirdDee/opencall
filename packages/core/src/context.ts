@@ -38,7 +38,12 @@ export function createCore(env: BaseEnv, service: string, poolSize = 10): Core {
   const protocols = new Map<Network, Protocol>(
     NETWORK_NAMES.map((network) => [
       network,
-      new Protocol({ network, rpcUrls: rpcUrls(env, network), collateralMint: collateralMint(env, network) }),
+      new Protocol({
+        network,
+        rpcUrls: rpcUrls(env, network),
+        collateralMint: collateralMint(env, network),
+        collateralSymbol: network === "devnet" ? env.DEVNET_COLLATERAL_SYMBOL : undefined,
+      }),
     ]),
   );
   return {

@@ -730,3 +730,21 @@ export const serviceHealth = pgTable(
   },
   (t) => [primaryKey({ columns: [t.network, t.service] })],
 );
+
+/** Devnet starter kits: test SOL and test collateral sent once per wallet. */
+export const starterKits = pgTable(
+  "starter_kits",
+  {
+    id: id(),
+    network: net(),
+    wallet: text("wallet").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    lamports: u64("lamports").notNull(),
+    collateralRaw: u64("collateral_raw").notNull(),
+    status: text("status").notNull().default("pending"),
+    signature: text("signature"),
+    error: text("error"),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("starter_kits_network_wallet").on(t.network, t.wallet), index("starter_kits_ip_created").on(t.ipHash, t.createdAt)],
+);

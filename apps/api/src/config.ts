@@ -18,6 +18,12 @@ export const apiEnvSchema = baseEnvSchema.extend({
   STORAGE_ACCESS_KEY: optional,
   STORAGE_SECRET_KEY: optional,
   STORAGE_REGION: optional,
+  // Devnet starter kits. The key must be the mint authority of DEVNET_COLLATERAL_MINT.
+  DEVNET_FAUCET_KEYPAIR_SECRET: optional,
+  STARTER_KIT_LAMPORTS: z.coerce.number().int().min(0).max(1_000_000_000).default(50_000_000),
+  STARTER_KIT_COLLATERAL_RAW: z.coerce.number().int().min(0).max(10_000_000_000).default(100_000_000),
+  STARTER_KIT_DAILY_LIMIT: z.coerce.number().int().min(0).default(500),
+  STARTER_KIT_PER_IP_DAILY: z.coerce.number().int().min(1).default(5),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;

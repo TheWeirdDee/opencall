@@ -19,7 +19,7 @@ import { send } from "@/lib/api";
 import { amount, bps, duration } from "@/lib/format";
 import { useOperation } from "@/lib/operations";
 import { OperationStatus } from "../operation-status";
-import { useWallet } from "../providers";
+import { useUnit, useWallet } from "../providers";
 import { Button, Field, Input, Notice, Select, Tabs, cx } from "../ui";
 
 function parseAmount(text: string): { raw: bigint | null; error: string | null } {
@@ -72,7 +72,7 @@ export function CommitForm({ campaign, position }: { campaign: CampaignDto; posi
   const [side, setSide] = useState<"yes" | "no" | null>(null);
   const [text, setText] = useState("");
   const [touched, setTouched] = useState(false);
-  const unit = campaign.network === "devnet" ? "mUSDC" : "USDC";
+  const unit = useUnit();
   const parsed = parseAmount(text);
   const balance = position ? BigInt(position.collateralRaw) : null;
   let error = parsed.error;
@@ -132,7 +132,7 @@ export function TradeForm({ campaign, position }: { campaign: CampaignDto; posit
   const [text, setText] = useState("");
   const [slippage, setSlippage] = useState(100);
   const [now, setNow] = useState(() => Date.now());
-  const unit = campaign.network === "devnet" ? "mUSDC" : "USDC";
+  const unit = useUnit();
   const spec = TRADE.find((t) => t.id === direction)!;
   const name = (k: "collateral" | "yes" | "no") => (k === "collateral" ? unit : k.toUpperCase());
   const parsed = parseAmount(text);
@@ -246,9 +246,9 @@ function ActionRow({ title, body, children }: { title: string; body: React.React
 
 export function ClaimLp({ campaign, position }: { campaign: CampaignDto; position: PositionDto | undefined }) {
   const op = useOperation();
+  const unit = useUnit();
   const commit = position?.commit;
   if (!commit || commit.claimed || !campaign.decision.actions.claimCommitter.allowed) return null;
-  const unit = campaign.network === "devnet" ? "mUSDC" : "USDC";
   return (
     <ActionRow title="Your commitment is ready to become a liquidity position." body={`Committed ${amount(BigInt(commit.yesRaw) + BigInt(commit.noRaw), unit)}. Claiming creates your LP position. It does not give you YES or NO tokens.`}>
       <Button busy={op.busy} onClick={() => op.run({ action: "CLAIM_COMMITTER", campaignId: campaign.id })}>
@@ -261,7 +261,7 @@ export function ClaimLp({ campaign, position }: { campaign: CampaignDto; positio
 
 export function RefundCard({ campaign, position }: { campaign: CampaignDto; position: PositionDto | undefined }) {
   const op = useOperation();
-  const unit = campaign.network === "devnet" ? "mUSDC" : "USDC";
+  const unit = useUnit();
   const commit = position?.commit;
   if (op.phase === "confirmed" || op.phase === "finalized") {
     return <OperationStatus state={{ ...op, message: `Refund confirmed: ${amount(op.operation?.postcondition?.outputRaw as string, unit)}.` }} />;
@@ -283,7 +283,7 @@ export function LiquidityPanel({ campaign, position }: { campaign: CampaignDto; 
   const [deposit, setDeposit] = useState("");
   const [percent, setPercent] = useState(100);
   const [pair, setPair] = useState("");
-  const unit = campaign.network === "devnet" ? "mUSDC" : "USDC";
+  const unit = useUnit();
   const actions = campaign.decision.actions;
   const lp = position?.lp;
   const parsedDeposit = parseAmount(deposit);
@@ -386,7 +386,7 @@ export function LiquidityPanel({ campaign, position }: { campaign: CampaignDto; 
 
 export function ClaimWinnings({ campaign, position }: { campaign: CampaignDto; position: PositionDto | undefined }) {
   const op = useOperation();
-  const unit = campaign.network === "devnet" ? "mUSDC" : "USDC";
+  const unit = useUnit();
   const winner = campaign.decision.winner;
   if (!position) return null;
   const held = winner === "yes" ? BigInt(position.yesRaw) : winner === "no" ? BigInt(position.noRaw) : 0n;

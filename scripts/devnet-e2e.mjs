@@ -8,8 +8,9 @@
 //   E2E_ORIGIN       Origin the API trusts (APP_ORIGIN), default http://localhost:3000
 //   E2E_WALLETS_DIR  Folder with authority.json, committer1.json, committer2.json, trader.json
 //                    (Solana CLI keypair files). Keys never leave this machine.
-//   E2E_MINT_AUTHORITY=1  The deployment's collateral mint is a test mint owned by authority.json:
-//                    the script mints test collateral to each participant. Otherwise each wallet
+//   E2E_MINT_AUTHORITY=1  The deployment's collateral mint is a test mint whose mint authority is
+//                    faucet.json (the starter-kit key) if present, otherwise authority.json: the
+//                    script mints test collateral to each participant. Otherwise each wallet
 //                    must already hold at least 10 units of the collateral (for example mUSDC).
 //   E2E_OUT          Where to write the JSON evidence log, default ./e2e-devnet-<time>.json
 import fs from "node:fs";
@@ -31,6 +32,7 @@ const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 
 const load = (n) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(`${WALLETS}/${n}.json`, "utf8"))));
 const who = { authority: load("authority"), alice: load("committer1"), bob: load("committer2"), trader: load("trader") };
+const minter = fs.existsSync(`${WALLETS}/faucet.json`) ? load("faucet") : who.authority;
 const conn = new Connection(RPC, "confirmed");
 const log = [];
 const t0 = Date.now();
@@ -115,7 +117,7 @@ async function fund() {
     const ata = await spl.getOrCreateAssociatedTokenAccount(conn, who.authority, MINT, owner);
     if (MINT_AUTHORITY && ata.amount < amount) {
       // Test collateral from a mint the authority controls, like a faucet would.
-      await spl.mintTo(conn, who.authority, MINT, ata.address, who.authority, amount - ata.amount);
+      await spl.mintTo(conn, who.authority, MINT, ata.address, minter, amount - ata.amount);
     } else if (!MINT_AUTHORITY && ata.amount < 10_000_000n) {
       throw new Error(`${name} (${owner.toBase58()}) needs at least 10 units of collateral; claim test funds first.`);
     }
@@ -245,15 +247,21 @@ async function main() {
     const pos = await c.call("GET", `/campaigns/${id}/position?wallet=${c.wallet}`);
     note("position", { who: c.name, yes: pos.yesRaw, no: pos.noRaw, pendingYes: pos.lp?.pendingYesRaw, pendingNo: pos.lp?.pendingNoRaw });
     if (pos.lp && (pos.lp.pendingYesRaw !== "0" || pos.lp.pendingNoRaw !== "0")) {
-      await c.op({ action: "CLAIM_RESIDUALS", campaignId: id }, `CLAIM_RESIDUALS ${c.name}`).catch((e) => note("residuals skipped", { who: c.name, reason: e.message }));
+      await c.op({ action: "CLAIM_RESIDUALS", campaignId: id }, `CLAIM_RESIDUALS ${c.name}`);
     }
-    await c.op({ action: "CLAIM_WINNINGS", campaignId: id }, `CLAIM_WINNINGS ${c.name}`).catch((e) => note("claim failed", { who: c.name, reason: e.message }));
+    const claimable = await c.call("GET", `/campaigns/${id}/position?wallet=${c.wallet}`);
+    if (BigInt(claimable.yesRaw) > 0n) {
+      await c.op({ action: "CLAIM_WINNINGS", campaignId: id }, `CLAIM_WINNINGS ${c.name}`);
+      const after = await c.call("GET", `/campaigns/${id}/position?wallet=${c.wallet}`);
+      if (BigInt(after.yesRaw) !== 0n) throw new Error(`${c.name}: winning tokens remain after claim`);
+    }
   }
 
   await sleep(20_000);
-  const history = await A.call("GET", `/campaigns/${id}/history`).catch((e) => ({ error: e.message }));
+  const history = await A.call("GET", `/campaigns/${id}/history`);
+  if (!history.events?.length) throw new Error("The completed campaign has no indexed transaction history");
   const stats = await A.call("GET", "/stats");
-  note("done", { campaign: id, slug, url: `${ORIGIN}/devnet/c/${slug}/campaigns/${id}`, stats, historyCount: history?.items?.length ?? history?.length ?? null });
+  note("done", { campaign: id, slug, url: `${ORIGIN}/devnet/c/${slug}/campaigns/${id}`, stats, historyCount: history.events.length });
 }
 
 main()

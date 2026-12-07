@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { COPY, formatUnits, type CampaignSummaryDto } from "@opencall/shared";
 import { CampaignCard } from "@/components/lists";
-import { useWallet } from "@/components/providers";
+import { useUnit, useWallet } from "@/components/providers";
 import { Address, Button, Empty, LinkButton, Loading, Notice, PageHeader, Panel } from "@/components/ui";
 import { get } from "@/lib/api";
 import { duration } from "@/lib/format";
@@ -16,7 +16,9 @@ interface Balances {
 }
 
 export default function TryPage() {
-  const { network, wallet, connect, setChooserOpen, me, ensureSession } = useWallet();
+  const { network, wallet, connect, setChooserOpen, me, ensureSession, config, kit, claimKit } = useWallet();
+  const unit = useUnit();
+  const starterKit = config?.starterKit ?? null;
   const queryClient = useQueryClient();
   const [acknowledged, setAcknowledged] = useState(false);
   const balances = useQuery({
@@ -42,7 +44,7 @@ export default function TryPage() {
         queryClient.setQueryData(["balances", network, wallet!.address], next);
         if (BigInt(next.collateralRaw) > BigInt(balances.data?.collateralRaw ?? "0")) return result;
       }
-      return result;
+      throw new Error("The faucet submitted a transaction, but your balance has not updated yet. Check the transaction and refresh your balance before requesting again.");
     },
   });
 
@@ -61,7 +63,7 @@ export default function TryPage() {
   return (
     <div className="grid gap-10">
       <PageHeader title="Try OpenCall on devnet">
-        Use a disposable test wallet or your own wallet, get test tokens from the PREDICT devnet faucet, then commit or trade in a real devnet campaign.
+        Use a disposable test wallet or your own wallet, get test tokens, then commit or trade in a real devnet campaign.
       </PageHeader>
       <Notice tone="amber" title="Test tokens only">
         Devnet uses test tokens with no real value. Nothing here can be exchanged for money.
@@ -103,22 +105,45 @@ export default function TryPage() {
           <h2 className="text-lg font-medium">Get test funds</h2>
           {balances.data && (
             <p className="text-sm text-muted">
-              {COPY.demoBalance(formatUnits(balances.data.collateralRaw))} SOL for fees: {formatUnits(balances.data.solLamports, 9)}.
+              {COPY.demoBalance(formatUnits(balances.data.collateralRaw), unit)} SOL for fees: {formatUnits(balances.data.solLamports, 9)}.
             </p>
           )}
-          <Button disabled={!wallet} busy={fund.isPending} onClick={() => fund.mutate()}>
-            Get test funds
-          </Button>
-          <div aria-live="polite" className="text-sm">
-            {fund.isPending && <p className="text-muted">{COPY.faucetPending}</p>}
-            {fund.isSuccess && (
-              <p className="text-lime">
-                Received from the faucet. <Address network={network} address={fund.data.signature} tx />
+          {starterKit ? (
+            <>
+              <p className="text-sm text-muted">
+                Signing in sends a starter kit once per wallet: {formatUnits(String(starterKit.lamports), 9)} SOL for fees and {formatUnits(String(starterKit.collateralRaw))} test {unit}.
               </p>
-            )}
-            {fund.error && <p className="text-danger">{(fund.error as Error).message}</p>}
-          </div>
-          <p className="text-xs text-faint">The PREDICT faucet allows one claim per wallet per hour and limits claims per network address.</p>
+              <Button disabled={!me || !wallet || me.wallet !== wallet.address} busy={kit.phase === "sending"} onClick={() => claimKit().catch(() => {})}>
+                Get starter kit
+              </Button>
+              <div aria-live="polite" className="text-sm">
+                {kit.phase === "done" && kit.result.status === "sent" && kit.result.signature && (
+                  <p className="text-lime">
+                    Starter kit sent. <Address network={network} address={kit.result.signature} tx />
+                  </p>
+                )}
+                {kit.phase === "done" && kit.result.status === "already_claimed" && <p className="text-muted">This wallet already received its starter kit.</p>}
+                {kit.phase === "done" && kit.result.status === "not_needed" && <p className="text-muted">This wallet already has enough test funds.</p>}
+                {kit.phase === "failed" && <p className="text-danger">{kit.message}</p>}
+              </div>
+            </>
+          ) : (
+            <>
+              <Button disabled={!wallet} busy={fund.isPending} onClick={() => fund.mutate()}>
+                Get test funds
+              </Button>
+              <div aria-live="polite" className="text-sm">
+                {fund.isPending && <p className="text-muted">{COPY.faucetPending}</p>}
+                {fund.isSuccess && (
+                  <p className="text-lime">
+                    Received from the faucet. <Address network={network} address={fund.data.signature} tx />
+                  </p>
+                )}
+                {fund.error && <p className="text-danger">{(fund.error as Error).message}</p>}
+              </div>
+              <p className="text-xs text-faint">The PREDICT faucet allows one claim per wallet per hour and limits claims per network address.</p>
+            </>
+          )}
         </Panel>
       </ol>
       <section className="grid gap-4" aria-labelledby="try-campaigns">
@@ -128,6 +153,8 @@ export default function TryPage() {
         <p className="text-sm text-muted">Commit while a campaign is funding, trade once it is live, or claim after it resolves. A commitment is liquidity, not a bet.</p>
         {campaigns.isLoading ? (
           <Loading />
+        ) : campaigns.isError ? (
+          <Notice tone="danger">Campaigns could not be loaded. Refresh the page to try again.</Notice>
         ) : campaigns.data?.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {campaigns.data.map((c) => (

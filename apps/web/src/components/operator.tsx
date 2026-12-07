@@ -28,7 +28,7 @@ import { useOperation } from "@/lib/operations";
 import { useWorkspace } from "./community";
 import { RequestRow, RequestStatus } from "./lists";
 import { OperationStatus } from "./operation-status";
-import { declined, useWallet } from "./providers";
+import { declined, useUnit, useWallet } from "./providers";
 import { Address, Badge, Button, CopyButton, Dialog, Empty, ErrorState, Field, Input, LinkButton, Loading, Notice, PageHeader, Panel, Select, Stat, StateBadge, Tabs, Textarea, cx } from "./ui";
 
 /* ------------------------------------------------------------------ shell */
@@ -563,6 +563,7 @@ export function CampaignManager({ slug, id }: { slug: string; id: string }) {
   const [confirmed, setConfirmed] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
   const [hideReason, setHideReason] = useState("");
+  const unit = useUnit();
   const operation = useOperation();
 
   const c = campaign.data;
@@ -803,7 +804,7 @@ export function CampaignManager({ slug, id }: { slug: string; id: string }) {
               </Select>
             )}
           </Field>
-          <Field label={`Funding target (${network === "devnet" ? "mUSDC" : "USDC"})`} hint="Commitments must reach this total before the market can launch. Otherwise everyone can refund." error={errors.minTotalRaw}>
+          <Field label={`Funding target (${unit})`} hint="Commitments must reach this total before the market can launch. Otherwise everyone can refund." error={errors.minTotalRaw}>
             {(fid, d) => <Input id={fid} inputMode="decimal" value={v.minTotal} onChange={set("minTotal")} aria-describedby={d} aria-invalid={!!errors.minTotalRaw} />}
           </Field>
           <Field label="Commitment window (minutes)" hint={`Between ${LIMITS.minCommitSecs / 60} minute and ${LIMITS.maxCommitSecs / 86_400} days. ${Number(v.commitMinutes) > 0 ? duration(Number(v.commitMinutes) * 60) : ""}`} error={errors.commitDurationSecs}>
@@ -1263,9 +1264,9 @@ export function AnalyticsView({ slug }: { slug: string }) {
   const params = new URLSearchParams({ attribution });
   if (range !== "all") params.set("from", new Date(Date.now() - Number(range) * 86_400_000).toISOString());
   const query = useQuery({ queryKey: ["analytics", network, ws?.id, range, attribution], queryFn: () => request<Analytics>(network, `/workspaces/${ws!.id}/analytics?${params}`), enabled: !!ws });
+  const unit = useUnit();
   if (!ws) return null;
   const a = query.data?.data;
-  const unit = network === "devnet" ? "mUSDC" : "USDC";
   return (
     <div className="grid gap-6">
       <PageHeader

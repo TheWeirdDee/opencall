@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { COPY, explorerTxUrl, formatUnits, sharesToDecimalString, type CampaignSummaryDto, type Decision, type PositionDto } from "@opencall/shared";
-import { useWallet } from "@/components/providers";
+import { useUnit, useWallet } from "@/components/providers";
 import { Button, Empty, ErrorState, Loading, PageHeader, StateBadge, Tabs } from "@/components/ui";
 import { get } from "@/lib/api";
 import { local } from "@/lib/format";
@@ -21,6 +21,7 @@ type Tab = "commitments" | "lp" | "outcomes" | "claims" | "history";
 export default function PortfolioPage() {
   const { network, me, setChooserOpen } = useWallet();
   const [tab, setTab] = useState<Tab>("commitments");
+  const unit = useUnit();
   const query = useQuery({ queryKey: ["private", "portfolio", network, me?.wallet], queryFn: () => get<Portfolio>(network, "/portfolio"), enabled: !!me });
   if (!me) {
     return (
@@ -30,7 +31,6 @@ export default function PortfolioPage() {
       </div>
     );
   }
-  const unit = network === "devnet" ? "mUSDC" : "USDC";
   const rows = query.data?.positions ?? [];
   const filtered = rows.filter(({ position, actions }) => {
     if (!position) return tab === "commitments";

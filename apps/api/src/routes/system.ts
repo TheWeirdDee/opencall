@@ -14,6 +14,7 @@ import {
 } from "@opencall/core";
 import { schema } from "@opencall/db";
 import { NETWORK_NAMES, type ConfigDto, type Network } from "@opencall/shared";
+import { starterKitConfig } from "./faucet";
 import {
   isPlatformOperator,
   networkOf,
@@ -55,6 +56,7 @@ export function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       writesPausedReason: paused,
       appOrigin: ctx.config.origin,
       faucetUrl: network === "devnet" ? FAUCET_URL : null,
+      starterKit: network === "devnet" ? starterKitConfig(ctx) : null,
       releaseSha: ctx.core.releaseSha,
     };
     return ok(req, data);

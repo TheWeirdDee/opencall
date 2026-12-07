@@ -1,0 +1,94 @@
+// Devnet starter kits: one per wallet, limited per network address and per day, devnet only,
+// and never sent without a signed-in session. No test here reaches a live cluster.
+import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import bs58 from "bs58";
+import nacl from "tweetnacl";
+import { eq } from "drizzle-orm";
+import { sha256 } from "@opencall/core";
+import { schema } from "@opencall/db";
+import { Actor, startHarness, type Harness } from "../support/api";
+
+const SECRET = "test-session-secret-0123456789abcdef";
+let enabled: Harness;
+let disabled: Harness;
+
+beforeAll(async () => {
+  const faucet = nacl.sign.keyPair();
+  enabled = await startHarness(inject("databaseUrl"), { DEVNET_FAUCET_KEYPAIR_SECRET: bs58.encode(faucet.secretKey), STARTER_KIT_PER_IP_DAILY: "2" });
+  disabled = await startHarness(inject("databaseUrl"));
+});
+afterAll(async () => {
+  await enabled.close();
+  await disabled.close();
+});
+
+describe("starter kits", () => {
+  it("is off without a faucet key, and says so in the config", async () => {
+    const actor = await new Actor(disabled).signIn();
+    expect((await actor.call("GET", "/config")).data.starterKit).toBeNull();
+    const result = await actor.call("POST", "/faucet/starter-kit");
+    expect(result.status).toBe(503);
+    expect(result.error.code).toBe("starter_kit_unavailable");
+  });
+
+  it("advertises the kit amounts when enabled", async () => {
+    const config = (await new Actor(enabled).call("GET", "/config")).data;
+    expect(config.starterKit).toEqual({ lamports: 50_000_000, collateralRaw: 100_000_000 });
+  });
+
+  it("needs a signed-in session", async () => {
+    const result = await new Actor(enabled).call("POST", "/faucet/starter-kit");
+    expect(result.status).toBe(401);
+  });
+
+  it("exists on devnet only", async () => {
+    const actor = await new Actor(enabled).signIn();
+    const result = await actor.call("POST", "/api/v1/mainnet/faucet/starter-kit");
+    expect(result.status).toBe(422);
+    expect(result.error.code).toBe("devnet_only");
+  });
+
+  it("never sends a second kit to the same wallet", async () => {
+    const actor = await new Actor(enabled).signIn();
+    await enabled.core.db.insert(schema.starterKits).values({
+      network: "devnet",
+      wallet: actor.wallet,
+      ipHash: "seeded",
+      lamports: "50000000",
+      collateralRaw: "100000000",
+      status: "sent",
+      signature: "seeded-signature",
+    });
+    const result = await actor.call("POST", "/faucet/starter-kit");
+    expect(result.status).toBe(200);
+    expect(result.data.status).toBe("already_claimed");
+    expect(result.data.signature).toBe("seeded-signature");
+  });
+
+  it("limits kits per network address", async () => {
+    const actor = await new Actor(enabled).signIn();
+    const ipHash = sha256(`${SECRET}:${actorIp(actor)}`);
+    for (const n of [1, 2]) {
+      await enabled.core.db.insert(schema.starterKits).values({ network: "devnet", wallet: `seed-${n}-${actor.wallet}`, ipHash, lamports: "0", collateralRaw: "0", status: "sent" });
+    }
+    const result = await actor.call("POST", "/faucet/starter-kit");
+    expect(result.status).toBe(429);
+    expect(result.error.code).toBe("starter_kit_limited");
+  });
+
+  it("records a failure and allows a retry when the cluster cannot be reached", async () => {
+    const actor = await new Actor(enabled).signIn();
+    const result = await actor.call("POST", "/faucet/starter-kit");
+    expect(result.status).toBe(502);
+    expect(result.error.code).toBe("starter_kit_failed");
+    const [row] = await enabled.core.db.select().from(schema.starterKits).where(eq(schema.starterKits.wallet, actor.wallet));
+    expect(row.status).toBe("failed");
+    // A failed kit is not a claimed kit: the next attempt is accepted and tried again.
+    expect((await actor.call("POST", "/faucet/starter-kit")).error.code).toBe("starter_kit_failed");
+  });
+});
+
+/** The harness gives each actor its own forwarded address (tests/support/api.ts). */
+function actorIp(actor: Actor): string {
+  return (actor as unknown as { ip: string }).ip;
+}

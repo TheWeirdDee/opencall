@@ -8,7 +8,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { COPY, STATE_LABELS, explorerTxUrl, formatUnits, type CampaignDto, type Network } from "@opencall/shared";
 import { get, send } from "@/lib/api";
 import { amount, duration, local, percent, relative, short, utc } from "@/lib/format";
-import { useWallet } from "../providers";
+import { useUnit, useWallet } from "../providers";
 import { Address, Badge, Button, CopyButton, Empty, ErrorState, Field, Input, Loading, Notice, Outcome, Panel, Progress, Select, Stat, StateBadge, Tabs, Textarea } from "../ui";
 import { ClaimLp, ClaimWinnings, CommitForm, LaunchRescue, LiquidityPanel, RefundCard, TradeAndLiquidity } from "./actions";
 import { useCampaign, useHistory, usePosition, type HistoryDto } from "./hooks";
@@ -34,11 +34,11 @@ export function CampaignView({ network, slug, id, initial }: { network: Network;
   const campaign = query.data;
   const position = usePosition(network, id, wallet?.address, !!campaign?.vaultAddress);
   const [tab, setTab] = useState<"rules" | "activity" | "evidence" | "share">("rules");
+  const unit = useUnit();
 
   if (query.isLoading) return <Loading label="Loading campaign" />;
   if (query.error || !campaign) return <ErrorState error={query.error} retry={() => query.refetch()} />;
 
-  const unit = campaign.network === "devnet" ? "mUSDC" : "USDC";
   const { decision } = campaign;
   const state = decision.state;
   const isFunding = ["funding", "target_met"].includes(state);
@@ -223,6 +223,7 @@ function PriceChart({ history }: { history: HistoryDto | undefined }) {
 
 function ActionCard({ campaign, position }: { campaign: CampaignDto; position: import("@opencall/shared").PositionDto | undefined }) {
   const { network } = useWallet();
+  const unit = useUnit();
   const state = campaign.decision.state;
   let body: React.ReactNode;
   let title = "Take part";
@@ -284,7 +285,7 @@ function ActionCard({ campaign, position }: { campaign: CampaignDto; position: i
       <h2 className="text-lg font-medium">{title}</h2>
       {position && (
         <dl className="grid grid-cols-3 gap-2 rounded-xl bg-canvas p-3 text-xs">
-          <Stat label={campaign.network === "devnet" ? "mUSDC" : "USDC"} value={formatUnits(position.collateralRaw)} />
+          <Stat label={unit} value={formatUnits(position.collateralRaw)} />
           <Stat label="YES" value={formatUnits(position.yesRaw)} />
           <Stat label="NO" value={formatUnits(position.noRaw)} />
         </dl>
@@ -318,6 +319,7 @@ function LaunchCheck({ campaign }: { campaign: CampaignDto }) {
 function Rules({ campaign }: { campaign: CampaignDto }) {
   const brief = campaign.brief as Record<string, string | number | string[]> | null;
   const network = campaign.network;
+  const unit = useUnit();
   return (
     <div className="grid gap-4">
       {brief ? (
@@ -386,7 +388,7 @@ function Rules({ campaign }: { campaign: CampaignDto }) {
           <dt className="text-muted">Trading ends</dt>
           <dd>{campaign.vault ? utc(campaign.vault.marketEndTs) : "Unavailable"}</dd>
           <dt className="text-muted">Funding target</dt>
-          <dd className="num">{amount(campaign.minTotalRaw, network === "devnet" ? "mUSDC" : "USDC")}</dd>
+          <dd className="num">{amount(campaign.minTotalRaw, unit)}</dd>
           {campaign.briefHash && (
             <>
               <dt className="text-muted">Brief SHA-256</dt>

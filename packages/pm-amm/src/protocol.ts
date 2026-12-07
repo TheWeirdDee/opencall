@@ -20,6 +20,8 @@ export interface ProtocolOptions {
   rpcUrls: string[];
   /** Override only for isolated QA with a disposable mint. */
   collateralMint?: string;
+  /** Display symbol for an overridden mint, for example a test token. */
+  collateralSymbol?: string;
 }
 
 export interface VaultState {
@@ -107,7 +109,11 @@ export class Protocol {
 
   constructor(options: ProtocolOptions) {
     const base = NETWORKS[options.network];
-    this.config = { ...base, collateralMint: options.collateralMint || base.collateralMint };
+    this.config = {
+      ...base,
+      collateralMint: options.collateralMint || base.collateralMint,
+      collateralSymbol: options.collateralSymbol || base.collateralSymbol,
+    };
     this.programId = new PublicKey(this.config.programId);
     this.mint = new PublicKey(this.config.collateralMint);
     if (!options.rpcUrls.length) throw new Error(`No RPC URL configured for ${options.network}`);
