@@ -742,7 +742,10 @@ export const starterKits = pgTable(
     lamports: u64("lamports").notNull(),
     collateralRaw: u64("collateral_raw").notNull(),
     status: text("status").notNull().default("pending"),
+    /** Saved before broadcast, so a retry can check whether an earlier send landed. */
     signature: text("signature"),
+    /** The signed transaction cannot land after this block height. */
+    lastValidBlockHeight: u64("last_valid_block_height"),
     error: text("error"),
     createdAt: created(),
   },

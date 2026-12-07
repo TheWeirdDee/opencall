@@ -15,11 +15,10 @@
     "test:unit": "vitest run --project unit",
     "test:db": "vitest run --project db",
     "test:security": "vitest run --project security && node scripts/scan-secrets.mjs",
-    "test:devnet": "vitest run --project devnet",
+    "test:devnet": "node scripts/devnet-e2e.mjs",
     "test:e2e": "playwright test",
     "infra:up": "tsx scripts/infra-up.ts",
     "db:migrate": "tsx scripts/migrate.ts",
-    "e2e:devnet": "node scripts/devnet-e2e.mjs",
     "db:generate": "pnpm --filter @opencall/db generate"
   },
   "devDependencies": {

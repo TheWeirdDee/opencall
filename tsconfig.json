@@ -10,7 +10,6 @@
     "vitest.config.ts",
     "tests/db/**/*.ts",
     "tests/security/**/*.ts",
-    "tests/devnet/**/*.ts",
     "tests/e2e/**/*.ts",
     "playwright.config.ts"
   ]

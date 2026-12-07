@@ -17,7 +17,6 @@ export default defineConfig({
       project("unit"),
       project("db", { globalSetup: "tests/support/postgres.ts", fileParallelism: false, testTimeout: 30_000 }),
       project("security", { globalSetup: "tests/support/postgres.ts", fileParallelism: false, testTimeout: 30_000 }),
-      project("devnet", { fileParallelism: false, testTimeout: 240_000, hookTimeout: 240_000 }),
     ],
   },
 });

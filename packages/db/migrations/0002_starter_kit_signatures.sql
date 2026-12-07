@@ -1,0 +1,1 @@
+ALTER TABLE "starter_kits" ADD COLUMN "last_valid_block_height" numeric(20, 0);

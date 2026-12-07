@@ -76,7 +76,7 @@ export class Actor {
       payload: body as object | undefined,
     });
     const json = response.headers["content-type"]?.toString().includes("json") ? response.json() : null;
-    return { status: response.statusCode, data: json?.data, error: json?.error, text: response.body, headers: response.headers };
+    return { status: response.statusCode, data: json?.data, meta: json?.meta, error: json?.error, text: response.body, headers: response.headers };
   }
 
   async signIn(): Promise<this> {

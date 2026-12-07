@@ -6,6 +6,7 @@ import nacl from "tweetnacl";
 import { eq } from "drizzle-orm";
 import { sha256 } from "@opencall/core";
 import { schema } from "@opencall/db";
+import { earlierAttempt } from "../../apps/api/src/routes/faucet";
 import { Actor, startHarness, type Harness } from "../support/api";
 
 const SECRET = "test-session-secret-0123456789abcdef";
@@ -85,6 +86,50 @@ describe("starter kits", () => {
     expect(row.status).toBe("failed");
     // A failed kit is not a claimed kit: the next attempt is accepted and tried again.
     expect((await actor.call("POST", "/faucet/starter-kit")).error.code).toBe("starter_kit_failed");
+  });
+});
+
+describe("an earlier kit transaction", () => {
+  // A stand-in cluster: what getSignatureStatuses and getBlockHeight report.
+  type Cluster = Parameters<typeof earlierAttempt>[0];
+  const cluster = (status: unknown, height = 100): Cluster => ({
+    call: ((fn: (c: unknown) => unknown) =>
+      Promise.resolve(fn({ getSignatureStatuses: async () => ({ value: [status] }), getBlockHeight: async () => height }))) as Cluster["call"],
+  });
+
+  it("counts as sent once confirmed", async () => {
+    expect(await earlierAttempt(cluster({ err: null, confirmationStatus: "confirmed" }), "sig", "200")).toBe("landed");
+    expect(await earlierAttempt(cluster({ err: null, confirmationStatus: "finalized" }), "sig", "200")).toBe("landed");
+  });
+
+  it("is not resent while it could still land", async () => {
+    expect(await earlierAttempt(cluster({ err: null, confirmationStatus: "processed" }), "sig", "200")).toBe("undecided");
+    expect(await earlierAttempt(cluster(null, 150), "sig", "200")).toBe("undecided");
+    expect(await earlierAttempt(cluster(null), "sig", null)).toBe("undecided");
+    const down: Cluster = { call: (() => Promise.reject(new Error("rpc down"))) as Cluster["call"] };
+    expect(await earlierAttempt(down, "sig", "200")).toBe("undecided");
+  });
+
+  it("may be replaced once it failed or its blockhash expired", async () => {
+    expect(await earlierAttempt(cluster({ err: { InstructionError: [0, "Custom"] }, confirmationStatus: "confirmed" }), "sig", "200")).toBe("dropped");
+    expect(await earlierAttempt(cluster(null, 201), "sig", "200")).toBe("dropped");
+  });
+
+  it("blocks a resend when the cluster cannot say what happened", async () => {
+    const actor = await new Actor(enabled).signIn();
+    await enabled.core.db.insert(schema.starterKits).values({
+      network: "devnet",
+      wallet: actor.wallet,
+      ipHash: "seeded",
+      lamports: "50000000",
+      collateralRaw: "100000000",
+      status: "failed",
+      signature: "5".repeat(87),
+      lastValidBlockHeight: "1000",
+    });
+    const result = await actor.call("POST", "/faucet/starter-kit");
+    expect(result.status).toBe(409);
+    expect(result.error.code).toBe("starter_kit_pending");
   });
 });
 

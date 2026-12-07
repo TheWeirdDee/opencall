@@ -2,6 +2,7 @@
 // test collateral, once. The faucet key is the mint authority of the deployment's devnet test
 // token; it can mint test tokens and pay fees, and holds nothing of value.
 import type { FastifyInstance } from "fastify";
+import bs58 from "bs58";
 import { and, count, eq, gt, lt, or } from "drizzle-orm";
 import { PublicKey, SystemProgram, Transaction, type TransactionInstruction } from "@solana/web3.js";
 import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruction } from "@solana/spl-token";
@@ -45,8 +46,19 @@ export function faucetRoutes(app: FastifyInstance, ctx: AppContext) {
       .from(schema.starterKits)
       .where(and(eq(schema.starterKits.network, network), eq(schema.starterKits.wallet, wallet)));
     if (existing?.status === "sent") return ok(req, done(existing, "already_claimed"));
-    if (existing?.status === "pending" && Date.now() - existing.createdAt.getTime() < PENDING_STALE_MS) {
-      throw new AppError(409, "starter_kit_pending", "Your starter kit is on its way. Check your balance in a moment.", undefined, true);
+    if (existing?.status === "pending" && Date.now() - existing.createdAt.getTime() < PENDING_STALE_MS) throw pending();
+
+    const protocol = ctx.core.protocol(network);
+    // An earlier attempt was signed and possibly broadcast. Never resend until the chain shows it
+    // either landed (then the kit is sent) or can no longer land (its blockhash has expired).
+    if (existing && existing.signature) {
+      const outcome = await earlierAttempt(protocol, existing.signature, existing.lastValidBlockHeight);
+      if (outcome === "landed") {
+        const [sent] = await db.update(schema.starterKits).set({ status: "sent", error: null }).where(eq(schema.starterKits.id, existing.id)).returning();
+        req.log.info({ wallet, signature: existing.signature }, "starter kit confirmed on retry");
+        return ok(req, done(sent, "sent"));
+      }
+      if (outcome === "undecided") throw pending();
     }
 
     const [perIp] = await db
@@ -68,7 +80,7 @@ export function faucetRoutes(app: FastifyInstance, ctx: AppContext) {
     const claimed = existing
       ? await db
           .update(schema.starterKits)
-          .set({ status: "pending", ipHash, error: null, createdAt: new Date() })
+          .set({ status: "pending", ipHash, error: null, signature: null, lastValidBlockHeight: null, createdAt: new Date() })
           .where(
             and(
               eq(schema.starterKits.id, existing.id),
@@ -85,9 +97,8 @@ export function faucetRoutes(app: FastifyInstance, ctx: AppContext) {
           .onConflictDoNothing()
           .returning();
     const row = claimed[0];
-    if (!row) throw new AppError(409, "starter_kit_pending", "Your starter kit is on its way. Check your balance in a moment.", undefined, true);
+    if (!row) throw pending();
 
-    const protocol = ctx.core.protocol(network);
     try {
       const owner = new PublicKey(wallet);
       const ata = protocol.ata(wallet);
@@ -109,9 +120,17 @@ export function faucetRoutes(app: FastifyInstance, ctx: AppContext) {
         const tx = new Transaction({ feePayer: faucet.publicKey, ...blockhash }).add(...instructions);
         tx.sign(faucet);
         const raw = tx.serialize();
-        // The signed bytes never change, so a retried send cannot pay twice.
-        signature = await protocol.call((c) => c.sendRawTransaction(raw, { maxRetries: 3 }));
-        const result = await protocol.call((c) => c.confirmTransaction({ signature: signature!, ...blockhash }, "confirmed"));
+        const signed = bs58.encode(tx.signature!);
+        signature = signed;
+        // Record what is about to be sent before it is sent: if confirmation times out or this
+        // process stops, the next request finds the signature and checks it instead of paying again.
+        await db
+          .update(schema.starterKits)
+          .set({ signature: signed, lastValidBlockHeight: String(blockhash.lastValidBlockHeight), lamports: lamports.toString(), collateralRaw: collateral.toString() })
+          .where(eq(schema.starterKits.id, row.id));
+        // The signed bytes never change, so a resend of the same bytes cannot pay twice.
+        await protocol.call((c) => c.sendRawTransaction(raw, { maxRetries: 3 }));
+        const result = await protocol.call((c) => c.confirmTransaction({ signature: signed, ...blockhash }, "confirmed"));
         if (result.value.err) throw new Error(`transaction failed: ${JSON.stringify(result.value.err)}`);
       }
       const [sent] = await db
@@ -130,4 +149,31 @@ export function faucetRoutes(app: FastifyInstance, ctx: AppContext) {
       throw new AppError(502, "starter_kit_failed", "The starter kit could not be sent. Try again in a minute.", undefined, true);
     }
   });
+}
+
+const pending = () => new AppError(409, "starter_kit_pending", "Your starter kit is on its way. Check your balance in a moment.", undefined, true);
+
+/**
+ * What became of an earlier signed kit transaction. "landed": confirmed without error.
+ * "dropped": failed on-chain, or never landed and its blockhash has expired, so it never can.
+ * "undecided": it may still land, or the cluster could not be asked.
+ */
+export async function earlierAttempt(
+  protocol: Pick<ReturnType<AppContext["core"]["protocol"]>, "call">,
+  signature: string,
+  lastValidBlockHeight: string | null,
+): Promise<"landed" | "dropped" | "undecided"> {
+  try {
+    const { value } = await protocol.call((c) => c.getSignatureStatuses([signature], { searchTransactionHistory: true }));
+    const status = value[0];
+    if (status) {
+      if (status.err) return "dropped";
+      return status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized" ? "landed" : "undecided";
+    }
+    if (lastValidBlockHeight === null) return "undecided";
+    const height = await protocol.call((c) => c.getBlockHeight("confirmed"));
+    return BigInt(height) > BigInt(lastValidBlockHeight) ? "dropped" : "undecided";
+  } catch {
+    return "undecided";
+  }
 }

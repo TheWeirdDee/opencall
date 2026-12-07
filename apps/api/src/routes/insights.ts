@@ -1,11 +1,11 @@
 // Workspace analytics and the public on-chain evidence ledger.
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, count, countDistinct, desc, eq, gte, inArray, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, gte, inArray, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { notFound, toCsv, workspaceAnalytics } from "@opencall/core";
 import { schema } from "@opencall/db";
 import { explorerTxUrl, type ChainEventDto, type Network } from "@opencall/shared";
-import { csv, findWorkspace, networkOf, ok, parse, requireRole, type AppContext } from "../http";
+import { afterCursor, csv, cursorParam, findWorkspace, networkOf, ok, parse, requireRole, type AppContext } from "../http";
 
 export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
   const { db } = ctx.core;
@@ -64,7 +64,7 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
     q: z.string().trim().max(100).optional(),
     from: z.iso.datetime().optional(),
     to: z.iso.datetime().optional(),
-    cursor: z.coerce.number().int().positive().optional(),
+    cursor: cursorParam,
     limit: z.coerce.number().int().min(1).max(200).default(50),
   });
 
@@ -78,7 +78,7 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
     if (query.type) filters.push(eq(schema.chainEvents.eventType, query.type));
     if (query.from) filters.push(gte(schema.chainEvents.blockTime, new Date(query.from)));
     if (query.to) filters.push(lte(schema.chainEvents.blockTime, new Date(query.to)));
-    if (query.cursor) filters.push(lt(schema.chainEvents.slot, query.cursor));
+    filters.push(afterCursor(schema.chainEvents, schema.chainEvents.slot, schema.chainEvents.id, query.cursor));
     if (query.q) {
       filters.push(
         or(
@@ -107,9 +107,9 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
         ),
       )
       .where(and(...filters))
-      .orderBy(desc(schema.chainEvents.slot))
+      .orderBy(desc(schema.chainEvents.slot), desc(schema.chainEvents.id))
       .limit(query.limit);
-    return rows.map(
+    const items = rows.map(
       ({ event, question, classification, status }): ChainEventDto => ({
         signature: event.signature,
         slot: event.slot,
@@ -128,6 +128,7 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
         attributed: event.attributed,
       }),
     );
+    return { items, nextCursor: rows.length === query.limit ? rows[rows.length - 1].event.id : null };
   }
 
   /** Public aggregate counts for the landing page. Every number is a database count of verified records. */
@@ -169,14 +170,14 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get("/evidence", async (req) => {
     const query = parse(filterSchema, req.query);
-    const rows = await events(networkOf(req), query);
-    return ok(req, rows, { nextCursor: rows.length === query.limit ? String(rows[rows.length - 1].slot) : null });
+    const { items, nextCursor } = await events(networkOf(req), query);
+    return ok(req, items, { nextCursor });
   });
 
   app.get("/evidence.csv", async (req, reply) => {
     const network = networkOf(req);
     const query = parse(filterSchema, req.query);
-    const rows = await events(network, { ...query, limit: 200 });
+    const { items: rows } = await events(network, { ...query, limit: 200 });
     return csv(
       reply,
       `opencall-${network}-evidence.csv`,
@@ -191,7 +192,7 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
     const network = networkOf(req);
     const signature = (req.params as { signature: string }).signature;
     if (!/^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(signature)) throw notFound();
-    const rows = await events(network, { q: signature, limit: 20 });
+    const { items: rows } = await events(network, { q: signature, limit: 20 });
     if (!rows.length) throw notFound();
     const [tx] = await db
       .select()

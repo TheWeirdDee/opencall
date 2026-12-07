@@ -1,6 +1,6 @@
 // Campaign drafts, signed briefs, publication and public campaign reads.
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, gte, ilike, inArray, lt, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import {
@@ -45,6 +45,8 @@ import {
   requireSession,
   roleIn,
   uuidParam,
+  afterCursor,
+  cursorParam,
   type AppContext,
 } from "../http";
 import { campaignDto, marketDto, summaryDto, vaultDto } from "../views";
@@ -118,7 +120,7 @@ export function campaignRoutes(app: FastifyInstance, ctx: AppContext) {
       z.object({
         q: z.string().max(80).optional(),
         state: z.string().max(200).optional(),
-        cursor: z.iso.datetime().optional(),
+        cursor: cursorParam,
         limit: z.coerce.number().int().min(1).max(50).default(20),
       }),
       req.query,
@@ -132,17 +134,17 @@ export function campaignRoutes(app: FastifyInstance, ctx: AppContext) {
     }
     if (query.state) filters.push(inArray(schema.campaigns.lifecycle, query.state.split(",")));
     if (query.q) filters.push(ilike(schema.campaigns.question, `%${query.q.replace(/[%_\\]/g, "\\$&")}%`));
-    if (query.cursor) filters.push(lt(schema.campaigns.createdAt, new Date(query.cursor)));
+    filters.push(afterCursor(schema.campaigns, schema.campaigns.createdAt, schema.campaigns.id, query.cursor));
     const rows = await db
       .select({ campaign: schema.campaigns, workspace: schema.workspaces })
       .from(schema.campaigns)
       .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.campaigns.workspaceId))
       .where(and(...filters))
-      .orderBy(desc(schema.campaigns.createdAt))
+      .orderBy(desc(schema.campaigns.createdAt), desc(schema.campaigns.id))
       .limit(query.limit);
     const data = await Promise.all(rows.map((r) => summaryDto(ctx, r.campaign, r.workspace)));
     return ok(req, data, {
-      nextCursor: rows.length === query.limit ? rows[rows.length - 1].campaign.createdAt.toISOString() : null,
+      nextCursor: rows.length === query.limit ? rows[rows.length - 1].campaign.id : null,
     });
   }
 

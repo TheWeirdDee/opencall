@@ -1,6 +1,7 @@
 // Request helpers: response envelope, session, CSRF/origin checks and role authorization.
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableName, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { AppError, forbidden, notFound, sha256, type Core } from "@opencall/core";
 import { schema } from "@opencall/db";
@@ -164,4 +165,19 @@ export function csv(reply: FastifyReply, filename: string, body: string) {
     .header("content-disposition", `attachment; filename="${filename}"`)
     .header("cache-control", "no-store")
     .send(body);
+}
+
+/**
+ * Keyset pagination. The cursor is the id of the last row on the previous page; rows that sort
+ * after it on (key, id) descending come next. The comparison runs in the database, so rows that
+ * share a key (the same slot, or timestamps with microsecond precision) are neither skipped nor
+ * repeated. List queries using this must order by key desc, id desc.
+ */
+export const cursorParam = z.uuid().optional();
+export function afterCursor(table: PgTable, key: AnyColumn, id: AnyColumn, cursor: string | undefined): SQL | undefined {
+  if (!cursor) return undefined;
+  const t = sql.identifier(getTableName(table));
+  const k = sql.identifier(key.name);
+  const i = sql.identifier(id.name);
+  return sql`(${key}, ${id}) < (select c.${k}, c.${i} from ${t} c where c.${i} = ${cursor})`;
 }

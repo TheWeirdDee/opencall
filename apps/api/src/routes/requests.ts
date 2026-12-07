@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, asc, count, desc, eq, lt, ne, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ne, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { audit, conflict, emit, forbidden, invalidState, notFound, sha256 } from "@opencall/core";
 import { schema } from "@opencall/db";
@@ -22,6 +22,8 @@ import {
   requireSession,
   roleIn,
   uuidParam,
+  afterCursor,
+  cursorParam,
   type AppContext,
 } from "../http";
 
@@ -132,7 +134,7 @@ export function requestRoutes(app: FastifyInstance, ctx: AppContext) {
     const query = parse(
       z.object({
         status: z.enum(["submitted", "in_review", "approved", "declined"]).optional(),
-        cursor: z.iso.datetime().optional(),
+        cursor: cursorParam,
         limit: z.coerce.number().int().min(1).max(100).default(20),
       }),
       req.query,
@@ -142,10 +144,15 @@ export function requestRoutes(app: FastifyInstance, ctx: AppContext) {
     const filters: (SQL | undefined)[] = [eq(schema.requests.workspaceId, workspace.id)];
     if (!operator) filters.push(eq(schema.requests.hidden, false));
     if (query.status) filters.push(eq(schema.requests.status, query.status));
-    if (query.cursor) filters.push(lt(schema.requests.createdAt, new Date(query.cursor)));
-    const rows = await db.select().from(schema.requests).where(and(...filters)).orderBy(desc(schema.requests.createdAt)).limit(query.limit);
+    filters.push(afterCursor(schema.requests, schema.requests.createdAt, schema.requests.id, query.cursor));
+    const rows = await db
+      .select()
+      .from(schema.requests)
+      .where(and(...filters))
+      .orderBy(desc(schema.requests.createdAt), desc(schema.requests.id))
+      .limit(query.limit);
     return ok(req, await Promise.all(rows.map((r) => dto(req, r, workspace.slug))), {
-      nextCursor: rows.length === query.limit ? rows[rows.length - 1].createdAt.toISOString() : null,
+      nextCursor: rows.length === query.limit ? rows[rows.length - 1].id : null,
     });
   });
 

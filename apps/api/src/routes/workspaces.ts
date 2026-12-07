@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, count, desc, eq, gt, ilike, inArray, isNull, lt, or, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gt, ilike, inArray, isNull, or, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, audit, conflict, forbidden, notFound, randomToken, sha256 } from "@opencall/core";
 import { schema } from "@opencall/db";
@@ -20,6 +20,8 @@ import {
   requireSession,
   roleIn,
   uuidParam,
+  afterCursor,
+  cursorParam,
   type AppContext,
 } from "../http";
 
@@ -64,15 +66,20 @@ export function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
   app.get("/workspaces", async (req) => {
     const network = networkOf(req);
     const query = parse(
-      z.object({ q: z.string().max(80).optional(), cursor: z.iso.datetime().optional(), limit: z.coerce.number().int().min(1).max(100).default(20) }),
+      z.object({ q: z.string().max(80).optional(), cursor: cursorParam, limit: z.coerce.number().int().min(1).max(100).default(20) }),
       req.query,
     );
     const filters: (SQL | undefined)[] = [eq(schema.workspaces.network, network), eq(schema.workspaces.status, "active")];
     if (query.q) filters.push(ilike(schema.workspaces.name, `%${query.q.replace(/[%_\\]/g, "\\$&")}%`));
-    if (query.cursor) filters.push(lt(schema.workspaces.createdAt, new Date(query.cursor)));
-    const rows = await db.select().from(schema.workspaces).where(and(...filters)).orderBy(desc(schema.workspaces.createdAt)).limit(query.limit);
+    filters.push(afterCursor(schema.workspaces, schema.workspaces.createdAt, schema.workspaces.id, query.cursor));
+    const rows = await db
+      .select()
+      .from(schema.workspaces)
+      .where(and(...filters))
+      .orderBy(desc(schema.workspaces.createdAt), desc(schema.workspaces.id))
+      .limit(query.limit);
     return ok(req, await Promise.all(rows.map((r) => dto(req, r))), {
-      nextCursor: rows.length === query.limit ? rows[rows.length - 1].createdAt.toISOString() : null,
+      nextCursor: rows.length === query.limit ? rows[rows.length - 1].id : null,
     });
   });
 
