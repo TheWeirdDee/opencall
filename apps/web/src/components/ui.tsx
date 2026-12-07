@@ -15,7 +15,7 @@ import {
 } from "react";
 import { explorerAddressUrl, explorerTxUrl, type CampaignState, type Network } from "@opencall/shared";
 import { short } from "@/lib/format";
-import { Alert, Check, Clock, Copy as CopyIcon, Dot, External, Lock } from "./icons";
+import { Alert, Check, Copy as CopyIcon, External, Lock } from "./icons";
 
 export const cx = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(" ");
 
@@ -56,7 +56,7 @@ export function LinkButton({ href, variant = "primary", className, children, ext
   );
 }
 
-export function Panel({ children, className, as: Tag = "section", ...rest }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" | "aside"; "aria-labelledby"?: string }) {
+export function Panel({ children, className, as: Tag = "section", ...rest }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" | "aside" | "li"; "aria-labelledby"?: string }) {
   return (
     <Tag className={cx("rounded-card border border-line bg-panel p-5 sm:p-6", className)} {...rest}>
       {children}
@@ -64,18 +64,14 @@ export function Panel({ children, className, as: Tag = "section", ...rest }: { c
   );
 }
 
-export function Badge({ children, tone = "neutral", icon }: { children: ReactNode; tone?: "neutral" | "lime" | "amber" | "danger" | "yes" | "no"; icon?: ReactNode }) {
-  const tones = {
-    neutral: "border-line-strong text-muted",
-    lime: "border-lime/50 text-lime",
-    amber: "border-amber/50 text-amber",
-    danger: "border-danger/50 text-danger",
-    yes: "border-yes/50 text-yes",
-    no: "border-no/50 text-no",
-  };
+type Tone = "neutral" | "lime" | "amber" | "danger" | "yes" | "no";
+const MARK: Record<Tone, string> = { neutral: "bg-faint", lime: "bg-lime", amber: "bg-amber", danger: "bg-danger", yes: "bg-yes", no: "bg-no" };
+const LABEL: Record<Tone, string> = { neutral: "text-muted", lime: "text-lime", amber: "text-amber", danger: "text-danger", yes: "text-yes", no: "text-no" };
+
+export function Badge({ children, tone = "neutral", live = false }: { children: ReactNode; tone?: Tone; live?: boolean }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium", tones[tone])}>
-      {icon}
+    <span className={cx("inline-flex items-center gap-2 font-mono text-[11px] font-medium uppercase leading-none tracking-[0.08em]", LABEL[tone])}>
+      <span aria-hidden className={cx("h-[7px] w-[7px] shrink-0", MARK[tone], live && "oc-blink")} />
       {children}
     </span>
   );
@@ -97,21 +93,15 @@ const STATE_TONE: Partial<Record<CampaignState, "lime" | "amber" | "danger" | "n
 
 export function StateBadge({ state, label }: { state: CampaignState; label: string }) {
   const tone = STATE_TONE[state] ?? "neutral";
-  const icon =
-    tone === "lime" ? <Dot width={10} height={10} /> : tone === "danger" ? <Alert width={12} height={12} /> : tone === "amber" ? <Clock width={12} height={12} /> : <Check width={12} height={12} />;
   return (
-    <Badge tone={tone} icon={icon}>
+    <Badge tone={tone} live={state === "live" || state === "funding"}>
       {label}
     </Badge>
   );
 }
 
 export function Outcome({ side }: { side: "yes" | "no" }) {
-  return (
-    <Badge tone={side} icon={side === "yes" ? <Check width={12} height={12} /> : <span aria-hidden>×</span>}>
-      {side.toUpperCase()}
-    </Badge>
-  );
+  return <Badge tone={side}>{side.toUpperCase()}</Badge>;
 }
 
 export function Field({ label, hint, error, children, id }: { label: string; hint?: ReactNode; error?: string | null; children: (id: string, describedBy?: string) => ReactNode; id?: string }) {

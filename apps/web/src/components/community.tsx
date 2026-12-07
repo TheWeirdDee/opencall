@@ -97,6 +97,8 @@ export function CommunityView({ slug }: { slug: string }) {
         </h2>
         {campaigns.isLoading ? (
           <Loading />
+        ) : campaigns.error ? (
+          <ErrorState error={campaigns.error} retry={() => campaigns.refetch()} />
         ) : campaigns.data?.length ? (
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {campaigns.data.map((c) => (
@@ -114,6 +116,8 @@ export function CommunityView({ slug }: { slug: string }) {
         </h2>
         {requests.isLoading ? (
           <Loading />
+        ) : requests.error ? (
+          <ErrorState error={requests.error} retry={() => requests.refetch()} />
         ) : requests.data?.length ? (
           <ul className="grid gap-2">
             {requests.data.map((r) => (

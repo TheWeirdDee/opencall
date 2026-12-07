@@ -15,7 +15,10 @@ export function CampaignCard({ network, campaign }: { network: Network; campaign
     >
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted">{campaign.workspaceName}</span>
+          <span className="inline-flex items-center gap-2" style={{ color: campaign.workspaceAccent }}>
+            {campaign.workspaceLogoUrl && <img src={campaign.workspaceLogoUrl} alt="" width={22} height={22} className="h-5 w-5 rounded-sm object-contain" />}
+            {campaign.workspaceName}
+          </span>
           <StateBadge state={campaign.state} label={campaign.stateLabel} />
           {campaign.qa && <Badge tone="amber">QA</Badge>}
         </div>

@@ -72,7 +72,7 @@ export const send = <T>(network: Network, method: string, path: string, body?: u
 export async function serverGet<T>(network: Network, path: string, revalidate = 15): Promise<T | null> {
   const base = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(/\/$/, "");
   try {
-    const response = await fetch(`${base}/api/v1/${network}${path}`, { next: { revalidate } });
+    const response = await fetch(`${base}/api/v1/${network}${path}`, { next: { revalidate }, signal: AbortSignal.timeout(8000) });
     if (!response.ok) return null;
     return ((await response.json()) as Result<T>).data;
   } catch {

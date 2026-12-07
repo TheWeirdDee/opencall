@@ -5,7 +5,14 @@ ENV CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0 PNPM_HOME=/pnpm PATH=/pnpm:$PATH N
 RUN corepack enable
 WORKDIR /app
 
-COPY . .
+# Copy only what the services need, by name. Planning documents, local databases, wallets and
+# env files are never in these paths, and .dockerignore excludes them again as a second guard.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json tsconfig.json ./
+COPY scripts ./scripts
+COPY packages ./packages
+COPY workers ./workers
+COPY apps/api ./apps/api
+COPY apps/web/package.json ./apps/web/package.json
 RUN pnpm install --frozen-lockfile --prod=false \
   && node scripts/bundle.mjs apps/api/src/server.ts apps/api/dist/server.js \
   && node scripts/bundle.mjs workers/keeper/src/main.ts workers/keeper/dist/main.js \

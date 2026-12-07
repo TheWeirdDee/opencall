@@ -2,6 +2,7 @@
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { PublicKey } from "@solana/web3.js";
+import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { z } from "zod";
 import {
   AppError,
@@ -34,7 +35,9 @@ import {
   type QuoteDto,
 } from "@opencall/shared";
 import {
+  afterCursor,
   csv,
+  cursorParam,
   idempotencyKey,
   networkOf,
   ok,
@@ -221,8 +224,24 @@ export function tradingRoutes(app: FastifyInstance, ctx: AppContext) {
     return ok(req, rows.filter((r) => r.status !== "prepared").map(operationDto));
   });
 
-  /** Campaigns this wallet has acted in, from indexed events and recorded operations. */
-  async function portfolioCampaigns(network: Network, wallet: string) {
+  /**
+   * Outcome token mints this wallet holds a balance of, read from its token accounts on Solana.
+   * Tokens can arrive by plain transfer, so holdings are found by mint, not only by activity.
+   */
+  async function heldMints(network: Network, wallet: string): Promise<string[]> {
+    const accounts = await ctx.core
+      .protocol(network)
+      .call((c) => c.getTokenAccountsByOwner(new PublicKey(wallet), { programId: TOKEN_PROGRAM_ID }, "confirmed"));
+    const mints = new Set<string>();
+    for (const { account } of accounts.value) {
+      // SPL token account layout: mint (0..32), owner (32..64), amount u64 (64..72).
+      if (account.data.length >= 72 && account.data.readBigUInt64LE(64) > 0n) mints.add(new PublicKey(account.data.subarray(0, 32)).toBase58());
+    }
+    return [...mints];
+  }
+
+  /** Campaigns this wallet has acted in or holds outcome tokens of, newest first, one page at a time. */
+  async function portfolioCampaigns(network: Network, wallet: string, cursor: string | undefined, limit: number) {
     const events = await db
       .selectDistinct({ id: schema.chainEvents.campaignId })
       .from(schema.chainEvents)
@@ -238,18 +257,29 @@ export function tradingRoutes(app: FastifyInstance, ctx: AppContext) {
         ),
       );
     const ids = [...new Set([...events, ...operations].map((r) => r.id).filter(Boolean))] as string[];
-    return db
+    // If the cluster cannot be read, activity still finds positions; holdings are added when it can.
+    let holdingsComplete = true;
+    const mints = await heldMints(network, wallet).catch(() => { holdingsComplete = false; return [] as string[]; });
+    const rows = await db
       .select({ campaign: schema.campaigns, workspace: schema.workspaces })
       .from(schema.campaigns)
       .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.campaigns.workspaceId))
       .where(
         and(
           eq(schema.campaigns.network, network),
-          or(ids.length ? inArray(schema.campaigns.id, ids) : eq(schema.campaigns.authority, wallet), eq(schema.campaigns.authority, wallet)),
+          or(
+            eq(schema.campaigns.authority, wallet),
+            ids.length ? inArray(schema.campaigns.id, ids) : undefined,
+            mints.length ? inArray(schema.campaigns.yesMint, mints) : undefined,
+            mints.length ? inArray(schema.campaigns.noMint, mints) : undefined,
+          ),
           inArray(schema.campaigns.publication, ["published", "quarantined"]),
+          afterCursor(schema.campaigns, schema.campaigns.createdAt, schema.campaigns.id, cursor),
         ),
       )
-      .limit(50);
+      .orderBy(desc(schema.campaigns.createdAt), desc(schema.campaigns.id))
+      .limit(limit);
+    return { rows, holdingsComplete, nextCursor: rows.length === limit ? rows[rows.length - 1].campaign.id : null };
   }
 
   const history = (network: Network, wallet: string) =>
@@ -263,9 +293,9 @@ export function tradingRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get("/portfolio", async (req) => {
     const network = networkOf(req);
-    const query = parse(z.object({ wallet: walletSchema.optional() }), req.query);
+    const query = parse(z.object({ wallet: walletSchema.optional(), cursor: cursorParam, limit: z.coerce.number().int().min(1).max(50).default(25) }), req.query);
     const wallet = query.wallet ?? (await requireSession(ctx, req)).wallet;
-    const rows = await portfolioCampaigns(network, wallet);
+    const { rows, holdingsComplete, nextCursor } = await portfolioCampaigns(network, wallet, query.cursor, query.limit);
     const positions = [];
     for (const row of rows) {
       const state = await readCampaignState(ctx.core, row.campaign);
@@ -292,7 +322,8 @@ export function tradingRoutes(app: FastifyInstance, ctx: AppContext) {
       })),
       // Tokens can move outside this app, so acquisition prices are not known.
       costBasis: "unknown",
-    });
+      holdingsComplete,
+    }, { nextCursor });
   });
 
   app.get("/portfolio.csv", async (req, reply) => {

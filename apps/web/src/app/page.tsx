@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import type { CampaignSummaryDto } from "@opencall/shared";
 import { Footer, MarketingHeader } from "@/components/chrome";
+import { StateBadge } from "@/components/ui";
 import { AsciiField } from "@/components/landing/ascii-field";
 import { LandingMotion } from "@/components/landing-motion";
 import { serverGet } from "@/lib/api";
@@ -212,7 +213,7 @@ function MarqueeRow({ items, reverse, duration }: { items: { icon: LucideIcon; l
           <li
             key={`${label}-${i}`}
             aria-hidden={i >= items.length}
-            className="flex items-center gap-2.5 whitespace-nowrap rounded-full border border-line-strong bg-raised px-4 py-2.5 text-sm text-ink"
+            className="flex items-center gap-2.5 whitespace-nowrap bg-raised px-4 py-2.5 text-sm text-ink"
           >
             <Icon size={16} strokeWidth={1.75} className="text-lime" aria-hidden />
             {label}
@@ -282,7 +283,7 @@ export default async function Landing() {
                   <Eyebrow>A real devnet campaign · {example.workspaceName}</Eyebrow>
                   <span className="font-display text-xl">{example.question}</span>
                 </span>
-                <span className="rounded-md border border-line px-3 py-1.5 text-sm text-muted">{example.stateLabel}</span>
+                <StateBadge state={example.state} label={example.stateLabel} />
               </Link>
             )}
           </div>

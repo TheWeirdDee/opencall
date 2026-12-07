@@ -11,7 +11,7 @@ interface Status {
   release: string;
   database: boolean;
   rpc: { healthy: boolean; slot: number | null };
-  writesPaused: boolean | string;
+  writesPaused: string | null;
   services: { service: string; healthy: boolean; lastOk: string | null }[];
 }
 
@@ -59,7 +59,7 @@ export default async function StatusPage() {
                 ))}
                 <Row
                   label="New transactions"
-                  ok={network === "mainnet" ? null : s.writesPaused === false}
+                  ok={network === "mainnet" ? null : !s.writesPaused}
                   detail={network === "mainnet" ? "Disabled by configuration" : typeof s.writesPaused === "string" ? s.writesPaused : s.writesPaused ? "Paused by operators" : "Accepted"}
                 />
               </dl>

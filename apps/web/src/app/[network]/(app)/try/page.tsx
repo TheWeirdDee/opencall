@@ -69,7 +69,7 @@ export default function TryPage() {
         Devnet uses test tokens with no real value. Nothing here can be exchanged for money.
       </Notice>
       <ol className="grid gap-4 lg:grid-cols-3">
-        <Panel as="div" className={`grid content-start gap-3 ${step === 1 ? "border-lime/50" : ""}`}>
+        <Panel as="li" className={`grid content-start gap-3 ${step === 1 ? "border-lime/50" : ""}`}>
           <p className="text-xs text-faint">Step 1</p>
           <h2 className="text-lg font-medium">Choose a wallet</h2>
           {wallet ? (
@@ -93,14 +93,14 @@ export default function TryPage() {
             </>
           )}
         </Panel>
-        <Panel as="div" className={`grid content-start gap-3 ${step === 2 ? "border-lime/50" : ""}`}>
+        <Panel as="li" className={`grid content-start gap-3 ${step === 2 ? "border-lime/50" : ""}`}>
           <p className="text-xs text-faint">Step 2</p>
           <h2 className="text-lg font-medium">Verify the wallet</h2>
           <p className="text-sm text-muted">{COPY.authenticate}</p>
           {wallet && (!me || me.wallet !== wallet.address) && <Button onClick={() => ensureSession().catch(() => {})}>Sign in</Button>}
           {me && wallet && me.wallet === wallet.address && <p className="text-sm text-lime">Verified.</p>}
         </Panel>
-        <Panel as="div" className={`grid content-start gap-3 ${step === 3 ? "border-lime/50" : ""}`}>
+        <Panel as="li" className={`grid content-start gap-3 ${step === 3 ? "border-lime/50" : ""}`}>
           <p className="text-xs text-faint">Step 3</p>
           <h2 className="text-lg font-medium">Get test funds</h2>
           {balances.data && (

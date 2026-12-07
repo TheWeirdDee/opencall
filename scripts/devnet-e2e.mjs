@@ -7,7 +7,7 @@
 // Usage: pnpm test:devnet
 //   E2E_API          API base including network, default http://localhost:4000/api/v1/devnet
 //   E2E_ORIGIN       Origin the API trusts (APP_ORIGIN), default http://localhost:3000
-//   E2E_WALLETS_DIR  Folder with authority.json, committer1.json, committer2.json, trader.json
+//   E2E_WALLETS_DIR  Folder with authority.json, committer1.json, committer2.json, trader.json and receiver.json
 //                    (Solana CLI keypair files). Keys never leave this machine.
 //   E2E_MINT_AUTHORITY=1  The deployment's collateral mint is a test mint whose mint authority is
 //                    faucet.json (the starter-kit key) if present, otherwise authority.json: the
@@ -22,6 +22,8 @@ import * as spl from "@solana/spl-token";
 import bs58 from "bs58";
 import nacl from "tweetnacl";
 
+if (fs.existsSync(".env")) process.loadEnvFile(".env");
+
 const API = process.env.E2E_API ?? "http://localhost:4000/api/v1/devnet";
 const ORIGIN = process.env.E2E_ORIGIN ?? "http://localhost:3000";
 const RPC = process.env.DEVNET_RPC_PRIMARY || "https://api.devnet.solana.com";
@@ -33,7 +35,7 @@ const COMPUTE = "ComputeBudget111111111111111111111111111111";
 const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
 
 const load = (n) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(`${WALLETS}/${n}.json`, "utf8"))));
-const who = { authority: load("authority"), alice: load("committer1"), bob: load("committer2"), trader: load("trader") };
+const who = { authority: load("authority"), alice: load("committer1"), bob: load("committer2"), trader: load("trader"), receiver: load("receiver") };
 const minter = fs.existsSync(`${WALLETS}/faucet.json`) ? load("faucet") : who.authority;
 const conn = new Connection(RPC, "confirmed");
 const log = [];
@@ -54,7 +56,11 @@ class Client {
     this.csrf = "";
   }
   async call(method, path, body, headers = {}) {
-    const res = await fetch(API + path, {
+    const safeRetry = method === "GET" || path.startsWith("/operations/");
+    let res;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        res = await fetch(API + path, {
       method,
       headers: {
         ...(body !== undefined ? { "content-type": "application/json" } : {}),
@@ -63,7 +69,13 @@ class Client {
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
+        });
+        break;
+      } catch (error) {
+        if (!safeRetry || attempt >= 4) throw error;
+        await sleep(1500);
+      }
+    }
     const set = res.headers.getSetCookie?.() ?? [];
     for (const c of set) if (c.startsWith("oc_") || c.includes("devnet")) this.cookie = c.split(";")[0];
     const text = await res.text();
@@ -202,12 +214,14 @@ async function main() {
   const alice = new Client("alice", who.alice);
   const bob = new Client("bob", who.bob);
   const trader = new Client("trader", who.trader);
-  for (const c of [A, alice, bob, trader]) await c.login();
+  const receiver = new Client("receiver", who.receiver);
+  for (const c of [A, alice, bob, trader, receiver]) await c.login();
 
   const slug = process.env.E2E_COMMUNITY_SLUG ?? `e2e-${Date.now().toString(36)}`;
   const ws = await A.call("POST", "/workspaces", {
     name: process.env.E2E_COMMUNITY_NAME ?? "OpenCall QA Lab",
     slug,
+    qa: true,
     description: "Devnet community whose campaigns are run end to end by the OpenCall lifecycle script.",
   });
   note("workspace", { id: ws.id, slug });
@@ -244,6 +258,7 @@ async function main() {
   const before = await alice.call("GET", `/campaigns/${refundId}/position?wallet=${alice.wallet}`);
   await alice.op({ action: "REFUND", campaignId: refundId }, "REFUND alice");
   const refunded = await alice.call("GET", `/campaigns/${refundId}/position?wallet=${alice.wallet}`);
+  if (BigInt(refunded.collateralRaw) - BigInt(before.collateralRaw) !== 2_000_000n) throw new Error("refund did not return the full commitment");
   if (!refunded.commit?.claimed) throw new Error("the refunded commitment is not marked claimed");
   note("refunded", { campaign: refundId, committedYes: before.commit?.yesRaw, claimed: refunded.commit.claimed });
 
@@ -253,16 +268,46 @@ async function main() {
   await alice.op({ action: "CLAIM_COMMITTER", campaignId: id }, "CLAIM_COMMITTER alice");
   await bob.op({ action: "CLAIM_COMMITTER", campaignId: id }, "CLAIM_COMMITTER bob");
 
-  for (const [direction, amountRaw] of [["usdcToYes", "4000000"], ["usdcToNo", "1000000"], ["noToUsdc", "500000"]]) {
+  for (const [direction, amountRaw] of [["usdcToYes", "4000000"], ["usdcToNo", "2000000"], ["yesToUsdc", "500000"], ["noToUsdc", "500000"], ["yesToNo", "250000"], ["noToYes", "250000"]]) {
     const quote = await trader.call("POST", `/campaigns/${id}/quote`, { direction, amountRaw, slippageBps: 100, wallet: trader.wallet });
     note("quote", { direction, amountRaw, out: quote.estimatedOutRaw, min: quote.minOutRaw, fee: quote.feeRaw, impactBps: quote.priceImpactBps });
-    await trader.op({ action: "SWAP", campaignId: id, quoteId: quote.quoteId }, `SWAP ${direction}`);
+    const trade = await trader.op({ action: "SWAP", campaignId: id, quoteId: quote.quoteId }, `SWAP ${direction}`);
+    if (BigInt(trade.postcondition?.outputRaw ?? "0") < BigInt(quote.minOutRaw)) throw new Error(`${direction}: received less than the signed minimum`);
+    note("quote checked", { direction, quoted: quote.estimatedOutRaw, received: trade.postcondition.outputRaw });
   }
+
+  // Exercise the upstream deposit path, including its documented compute limitation.
+  try {
+    await trader.op({ action: "DEPOSIT_LP", campaignId: id, amountRaw: "1000000" });
+  } catch (error) {
+    if (error.body?.error?.code !== "compute_limit") throw error;
+    note("upstream limitation", { action: "DEPOSIT_LP", code: "compute_limit", message: error.message });
+  }
+  const lpBefore = await alice.call("GET", `/campaigns/${id}/position?wallet=${alice.wallet}`);
+  const burned = BigInt(lpBefore.lp.sharesBits) / 4n;
+  await alice.op({ action: "WITHDRAW_LP", campaignId: id, amountRaw: burned.toString() });
+  const lpAfter = await alice.call("GET", `/campaigns/${id}/position?wallet=${alice.wallet}`);
+  if (BigInt(lpBefore.lp.sharesBits) - BigInt(lpAfter.lp.sharesBits) !== burned) throw new Error("LP withdrawal did not burn the requested shares");
+  const paired = await trader.call("GET", `/campaigns/${id}/position?wallet=${trader.wallet}`);
+  const pair = (BigInt(paired.yesRaw) < BigInt(paired.noRaw) ? BigInt(paired.yesRaw) : BigInt(paired.noRaw)) / 4n;
+  if (pair <= 0n) throw new Error("The trader has no pair to redeem");
+  await trader.op({ action: "REDEEM_PAIR", campaignId: id, amountRaw: pair.toString() });
+  const redeemed = await trader.call("GET", `/campaigns/${id}/position?wallet=${trader.wallet}`);
+  if (BigInt(redeemed.collateralRaw) - BigInt(paired.collateralRaw) !== pair) throw new Error("Pair redemption paid the wrong collateral amount");
+
+  // A plain SPL transfer must appear in the recipient's portfolio without an OpenCall trade.
+  campaign = await A.call("GET", `/campaigns/${id}`);
+  const yesMint = new PublicKey(campaign.market.yesMint);
+  const recipientAta = await spl.getOrCreateAssociatedTokenAccount(conn, who.authority, yesMint, who.receiver.publicKey);
+  await spl.transfer(conn, who.authority, spl.getAssociatedTokenAddressSync(yesMint, who.trader.publicKey), recipientAta.address, who.trader, 100_000n);
+  const received = await receiver.call("GET", "/portfolio");
+  if (!received.positions.some((p) => p.campaign.id === id && BigInt(p.position?.yesRaw ?? "0") >= 100_000n)) throw new Error("Transferred outcome tokens are missing from the recipient portfolio");
+  note("transferred holding discovered", { wallet: receiver.wallet, campaign: id });
 
   const ev = await bob.call("POST", `/campaigns/${id}/evidence`, {
     sourceUrl: "https://github.com/TheWeirdDee/opencall",
     observedAt: new Date().toISOString(),
-    summary: "The run completed every lifecycle step, so the YES condition holds.",
+    summary: "The run completed funding, launch, all swap directions and liquidity checks. Resolution and payout checks follow.",
     proposedSide: "yes",
   });
   await A.call("PATCH", `/evidence/${ev.id}/review`, { status: "approved", reason: "Matches the run log." });
@@ -271,14 +316,14 @@ async function main() {
   campaign = await waitFor(A, id, (c) => ["trading_ended", "resolution_pending"].includes(c.state), "trading end", (market + 120) * 1000);
   note("trading ended", { state: campaign.state });
 
-  const rationale = "Every step of the QA run completed on devnet, which meets the YES condition in the brief.";
+  const rationale = "The named QA authority resolves YES as specified in the signed QA brief. Funding, launch, trades and liquidity actions are confirmed; settlement checks follow this resolution.";
   const rp = await A.call("POST", `/campaigns/${id}/resolution-preview`, { side: "yes", rationale, evidenceIds: [ev.id] });
   const intent = await A.call("POST", `/campaigns/${id}/resolution-intent`, { side: "yes", rationale, evidenceIds: [ev.id], signature: A.signText(rp.message) });
   await A.op({ action: "RESOLVE", campaignId: id, resolutionIntentId: intent.id });
   campaign = await waitFor(A, id, (c) => c.state === "resolved", "resolved", 60_000);
   note("resolved", { winner: campaign.winner ?? campaign.winningSide });
 
-  for (const c of [trader, alice, bob]) {
+  for (const c of [trader, alice, bob, receiver]) {
     const pos = await c.call("GET", `/campaigns/${id}/position?wallet=${c.wallet}`);
     note("position", { who: c.name, yes: pos.yesRaw, no: pos.noRaw, pendingYes: pos.lp?.pendingYesRaw, pendingNo: pos.lp?.pendingNoRaw });
     if (pos.lp && (pos.lp.pendingYesRaw !== "0" || pos.lp.pendingNoRaw !== "0")) {
@@ -288,6 +333,7 @@ async function main() {
     if (BigInt(claimable.yesRaw) > 0n) {
       await c.op({ action: "CLAIM_WINNINGS", campaignId: id }, `CLAIM_WINNINGS ${c.name}`);
       const after = await c.call("GET", `/campaigns/${id}/position?wallet=${c.wallet}`);
+      if (BigInt(after.collateralRaw) - BigInt(claimable.collateralRaw) !== BigInt(claimable.yesRaw)) throw new Error(`${c.name}: settlement paid the wrong collateral amount`);
       if (BigInt(after.yesRaw) !== 0n) throw new Error(`${c.name}: winning tokens remain after claim`);
     }
   }

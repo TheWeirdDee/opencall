@@ -273,6 +273,9 @@ export const campaigns = pgTable(
     vaultId: u64("vault_id"),
     vaultPda: text("vault_pda"),
     marketPda: text("market_pda"),
+    /** Outcome token mints, recorded from the market account so holdings can be found by mint. */
+    yesMint: text("yes_mint"),
+    noMint: text("no_mint"),
     creationSignature: text("creation_signature"),
     launchSignature: text("launch_signature"),
     commitEndTs: bigint("commit_end_ts", { mode: "number" }),
@@ -296,6 +299,8 @@ export const campaigns = pgTable(
     uniqueIndex("campaigns_market").on(t.network, t.program, t.marketPda),
     index("campaigns_status").on(t.network, t.lifecycle, t.commitEndTs),
     index("campaigns_workspace").on(t.workspaceId, t.createdAt),
+    index("campaigns_yes_mint").on(t.network, t.yesMint),
+    index("campaigns_no_mint").on(t.network, t.noMint),
   ],
 );
 

@@ -26,6 +26,7 @@ export default function ExplorePage() {
   const query = useInfiniteQuery({
     queryKey: ["explore", network, search, state],
     initialPageParam: "",
+    refetchInterval: 15_000,
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ limit: "18" });
       if (search) params.set("q", search);

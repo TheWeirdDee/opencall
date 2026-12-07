@@ -87,6 +87,7 @@ export function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
     const network = networkOf(req);
     const session = await requireSession(ctx, req);
     const body = parse(workspaceCreateSchema, req.body);
+    const { qa, ...fields } = body;
     const [alias] = await db
       .select()
       .from(schema.workspaceSlugAliases)
@@ -95,7 +96,7 @@ export function workspaceRoutes(app: FastifyInstance, ctx: AppContext) {
     const row = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(schema.workspaces)
-        .values({ ...body, network, ownerWalletId: session.walletId })
+        .values({ ...fields, network, classification: qa ? "qa" : "unclassified", ownerWalletId: session.walletId })
         .onConflictDoNothing()
         .returning();
       if (!created) throw conflict("This community URL is already taken.", "slug_taken");

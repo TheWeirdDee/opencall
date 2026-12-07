@@ -140,6 +140,8 @@ export async function syncCampaign(core: Core, campaignId: string): Promise<{ ca
         quarantineReason: problems.length ? problems.join("; ") : campaign.quarantineReason,
         lifecycle: decision.state,
         marketPda: campaign.marketPda ?? (problems.length ? null : vault.market),
+        yesMint: campaign.yesMint ?? (market && !problems.length ? market.yesMint : null),
+        noMint: campaign.noMint ?? (market && !problems.length ? market.noMint : null),
         commitEndTs: campaign.commitEndTs ?? vault.commitEndTs,
         marketEndTs: campaign.marketEndTs ?? vault.marketEndTs,
         lastSlot: read.slot,

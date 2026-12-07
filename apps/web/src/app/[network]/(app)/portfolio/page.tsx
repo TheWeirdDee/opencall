@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { COPY, explorerTxUrl, formatUnits, sharesToDecimalString, type CampaignSummaryDto, type Decision, type PositionDto } from "@opencall/shared";
 import { useUnit, useWallet } from "@/components/providers";
-import { Button, Empty, ErrorState, Loading, PageHeader, StateBadge, Tabs } from "@/components/ui";
-import { get } from "@/lib/api";
+import { Button, Empty, ErrorState, Loading, PageHeader, StateBadge, Tabs, Notice } from "@/components/ui";
+import { request } from "@/lib/api";
 import { local } from "@/lib/format";
 
 interface Portfolio {
@@ -14,6 +14,7 @@ interface Portfolio {
   positions: { campaign: CampaignSummaryDto; actions: Decision["actions"]; position: PositionDto | null; winningSide: number }[];
   history: { signature: string; type: string; campaignId: string; question: string; detail: string | null; inputRaw: string | null; outputRaw: string | null; blockTime: string | null; finality: string }[];
   costBasis: string;
+  holdingsComplete: boolean;
 }
 
 type Tab = "commitments" | "lp" | "outcomes" | "claims" | "history";
@@ -22,7 +23,14 @@ export default function PortfolioPage() {
   const { network, me, setChooserOpen } = useWallet();
   const [tab, setTab] = useState<Tab>("commitments");
   const unit = useUnit();
-  const query = useQuery({ queryKey: ["private", "portfolio", network, me?.wallet], queryFn: () => get<Portfolio>(network, "/portfolio"), enabled: !!me });
+  const query = useInfiniteQuery({
+    queryKey: ["private", "portfolio", network, me?.wallet],
+    initialPageParam: "",
+    queryFn: ({ pageParam }) => request<Portfolio>(network, `/portfolio${pageParam ? `?cursor=${pageParam}` : ""}`),
+    getNextPageParam: (last) => last.meta.nextCursor ?? undefined,
+    enabled: !!me,
+    refetchInterval: 30_000,
+  });
   if (!me) {
     return (
       <div className="grid gap-6">
@@ -31,13 +39,20 @@ export default function PortfolioPage() {
       </div>
     );
   }
-  const rows = query.data?.positions ?? [];
-  const filtered = rows.filter(({ position, actions }) => {
+  const rows = query.data?.pages.flatMap((page) => page.data.positions) ?? [];
+  const history = query.data?.pages[0]?.data.history ?? [];
+  const filtered = rows.filter(({ position, actions, winningSide }) => {
     if (!position) return tab === "commitments";
     if (tab === "commitments") return !!position.commit;
     if (tab === "lp") return !!position.lp;
     if (tab === "outcomes") return BigInt(position.yesRaw) + BigInt(position.noRaw) > 0n;
-    if (tab === "claims") return actions.refund.allowed || actions.claimWinnings.allowed || actions.claimCommitter.allowed || actions.claimResiduals.allowed;
+    if (tab === "claims") {
+      const unclaimed = position.commit && !position.commit.claimed;
+      const winning = winningSide === 1 ? position.yesRaw : winningSide === 2 ? position.noRaw : "0";
+      return (unclaimed && (actions.refund.allowed || actions.claimCommitter.allowed)) ||
+        (actions.claimWinnings.allowed && BigInt(winning) > 0n) ||
+        (actions.claimResiduals.allowed && position.lp && (BigInt(position.lp.pendingYesRaw) > 0n || BigInt(position.lp.pendingNoRaw) > 0n));
+    }
     return false;
   });
   return (
@@ -52,6 +67,9 @@ export default function PortfolioPage() {
       >
         Positions read from Solana for {network}. Cost basis is unknown: tokens can move outside OpenCall, so no profit is reported.
       </PageHeader>
+      {query.data?.pages.some((page) => !page.data.holdingsComplete) && (
+        <Notice tone="amber">Token holdings could not be fully checked. Some transferred positions may be missing. Refresh to try again.</Notice>
+      )}
       <Tabs
         label="Positions"
         value={tab}
@@ -69,9 +87,9 @@ export default function PortfolioPage() {
       ) : query.error ? (
         <ErrorState error={query.error} retry={() => query.refetch()} />
       ) : tab === "history" ? (
-        query.data!.history.length ? (
+        history.length ? (
           <ul className="grid gap-2">
-            {query.data!.history.map((h) => (
+            {history.map((h) => (
               <li key={`${h.signature}-${h.type}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-4 py-3 text-sm">
                 <span>
                   {h.type.replace("_", " ")} · {h.question}
@@ -131,6 +149,9 @@ export default function PortfolioPage() {
         </ul>
       ) : (
         <Empty title="No positions on this network yet." />
+      )}
+      {query.hasNextPage && tab !== "history" && (
+        <Button variant="secondary" className="justify-self-start" busy={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Load more positions</Button>
       )}
     </div>
   );

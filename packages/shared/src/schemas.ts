@@ -54,6 +54,7 @@ export const workspaceCreateSchema = z
     slug: slugSchema,
     description: z.string().trim().max(1000).default(""),
     accent: accentSchema.default("#D3F36C"),
+    qa: z.boolean().default(false),
   })
   .strict();
 

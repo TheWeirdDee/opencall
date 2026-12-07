@@ -22,12 +22,19 @@ export interface Analytics {
     trades: number;
     directSwaps: number;
     volumeRaw: string;
+    /** Sum of the fees that are known; null when no trade's fee is known. */
     feeDaoRaw: string | null;
     feeCreatorRaw: string | null;
+    /** Trades whose fee could not be decoded. When above zero, the fee sums are lower bounds. */
     unknownFeeTrades: number;
+    feesComplete: boolean;
     refunds: number;
   };
-  operators: { withTwoOrMoreCampaigns: number; total: number };
+  /**
+   * Distinct wallets that created a published campaign here, and how many created two or more.
+   * QA (test) workspaces count no genuine operators.
+   */
+  operators: { withTwoOrMoreCampaigns: number; total: number; qa: boolean };
   coverage: { gaps: number; unfinalizedEvents: number; lastIndexedAt: string | null };
   campaigns: {
     id: string;
@@ -66,10 +73,10 @@ export async function workspaceAnalytics(core: Core, workspaceId: string, filter
   const swaps = events.filter((e) => e.eventType === "swap");
   const collateralSwaps = swaps.filter((e) => e.collateralRaw !== null);
   const sum = (values: (string | null)[]) => values.reduce((a, v) => a + BigInt(v ?? 0), 0n);
+  // Known fees are summed; whether the sum is complete is reported separately, never hidden.
   const fees = (key: "feeDaoRaw" | "feeCreatorRaw") =>
-    collateralSwaps.some((e) => e[key] === null) && !collateralSwaps.some((e) => e[key] !== null)
-      ? null
-      : sum(collateralSwaps.map((e) => e[key])).toString();
+    collateralSwaps.length && collateralSwaps.every((e) => e[key] === null) ? null : sum(collateralSwaps.map((e) => e[key])).toString();
+  const unknownFeeTrades = collateralSwaps.filter((e) => e.feeDaoRaw === null || e.feeCreatorRaw === null).length;
 
   const traded = new Set(swaps.map((e) => e.campaignId));
   const launched = campaigns.filter((c) => c.launchedAt);
@@ -90,7 +97,9 @@ export async function workspaceAnalytics(core: Core, workspaceId: string, filter
     : [{ at: null }];
 
   const [workspace] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
-  const publishedAll = allCampaigns.filter((c) => c.publication === "published").length;
+  const qa = workspace?.classification === "qa";
+  const perOperator = new Map<string, number>();
+  for (const c of allCampaigns) if (c.publication === "published") perOperator.set(c.createdBy, (perOperator.get(c.createdBy) ?? 0) + 1);
 
   return {
     cohort: {
@@ -118,10 +127,13 @@ export async function workspaceAnalytics(core: Core, workspaceId: string, filter
       volumeRaw: sum(collateralSwaps.map((e) => e.collateralRaw)).toString(),
       feeDaoRaw: fees("feeDaoRaw"),
       feeCreatorRaw: fees("feeCreatorRaw"),
-      unknownFeeTrades: collateralSwaps.filter((e) => e.feeDaoRaw === null).length,
+      unknownFeeTrades,
+      feesComplete: unknownFeeTrades === 0,
       refunds: events.filter((e) => e.eventType === "refund").length,
     },
-    operators: { withTwoOrMoreCampaigns: publishedAll >= 2 ? 1 : 0, total: workspace ? 1 : 0 },
+    operators: qa
+      ? { withTwoOrMoreCampaigns: 0, total: 0, qa }
+      : { withTwoOrMoreCampaigns: [...perOperator.values()].filter((n) => n >= 2).length, total: perOperator.size, qa },
     coverage: {
       gaps: gaps.length,
       unfinalizedEvents: events.filter((e) => e.finality !== "finalized").length,

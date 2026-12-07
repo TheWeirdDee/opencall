@@ -131,6 +131,8 @@ export interface CampaignSummaryDto {
   id: string;
   workspaceSlug: string;
   workspaceName: string;
+  workspaceAccent: string;
+  workspaceLogoUrl: string | null;
   question: string;
   publication: PublicationState;
   state: Decision["state"];

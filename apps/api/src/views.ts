@@ -72,6 +72,8 @@ export async function summaryDto(
     id: campaign.id,
     workspaceSlug: workspace.slug,
     workspaceName: workspace.name,
+    workspaceAccent: workspace.accent,
+    workspaceLogoUrl: workspace.logoKey ? `/api/v1/${workspace.network}/media/${workspace.logoKey}` : null,
     question: campaign.question,
     publication: campaign.publication as PublicationState,
     state: decision.state,

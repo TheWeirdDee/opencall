@@ -24,8 +24,14 @@ export default async function Embed({ params }: { params: Promise<{ network: Net
   return (
     <main className="grid min-h-screen content-between gap-4 rounded-card border border-line bg-panel p-5">
       <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="text-muted">{campaign.workspaceName}</span>
-        <span className="rounded-full border border-amber/50 px-2 py-0.5 text-amber">{network === "devnet" ? "Devnet test market" : "Mainnet"}</span>
+        <span className="inline-flex items-center gap-2" style={{ color: campaign.workspaceAccent }}>
+          {campaign.workspaceLogoUrl && <img src={campaign.workspaceLogoUrl} alt="" width={24} height={24} className="h-6 w-6 rounded-sm object-contain" />}
+          {campaign.workspaceName}
+        </span>
+        <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-amber">
+          <span aria-hidden className="h-[7px] w-[7px] bg-amber" />
+          {network === "devnet" ? "Devnet test market" : "Mainnet"}
+        </span>
       </div>
       <h1 className="font-display text-2xl leading-tight text-ink">{campaign.question}</h1>
       <div className="flex flex-wrap items-end justify-between gap-3 text-sm">

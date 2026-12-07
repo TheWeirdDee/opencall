@@ -99,7 +99,7 @@ export function NewCommunity() {
   const { network, me, ensureSession, setChooserOpen } = useWallet();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ name: "", slug: "", description: "", accent: "#D3F36C" });
+  const [form, setForm] = useState({ name: "", slug: "", description: "", accent: "#D3F36C", qa: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [slugEdited, setSlugEdited] = useState(false);
   const create = useMutation({
@@ -168,6 +168,10 @@ export function NewCommunity() {
         <Field label="Description (optional)" error={errors.description}>
           {(id) => <Textarea id={id} value={form.description} maxLength={1000} onChange={(e) => setForm({ ...form, description: e.target.value })} />}
         </Field>
+        <label className="flex items-start gap-3 text-sm text-muted">
+          <input type="checkbox" className="mt-1" checked={form.qa} onChange={(e) => setForm({ ...form, qa: e.target.checked })} />
+          This community is for QA or automated testing. Label its campaigns and activity as QA.
+        </label>
         <Field label="Accent colour" hint="Must stay readable on the dark background." error={errors.accent}>
           {(id) => (
             <div className="flex items-center gap-3">
@@ -1249,11 +1253,15 @@ interface Analytics {
   cohort: { basis: string; from: string | null; to: string | null };
   funnel: { requested: number; approved: number; published: number; launched: number; traded: number; resolved: number };
   conversion: { requestToLaunch: { numerator: number; denominator: number }; funding: { numerator: number; denominator: number; pending: number } };
-  activity: { activeWallets: number; commitments: number; trades: number; directSwaps: number; volumeRaw: string; feeDaoRaw: string | null; feeCreatorRaw: string | null; unknownFeeTrades: number; refunds: number };
+  activity: { activeWallets: number; commitments: number; trades: number; directSwaps: number; volumeRaw: string; feeDaoRaw: string | null; feeCreatorRaw: string | null; unknownFeeTrades: number; feesComplete: boolean; refunds: number };
+  operators: { withTwoOrMoreCampaigns: number; total: number; qa: boolean };
   coverage: { gaps: number; unfinalizedEvents: number; lastIndexedAt: string | null };
   campaigns: { id: string; question: string; state: string; committedRaw: string; trades: number; volumeRaw: string; wallets: number }[];
 }
 
+/** A fee total is a lower bound when some trades' fees could not be decoded. */
+const feeValue = (raw: string | null, complete: boolean) => (raw === null ? "Unknown" : complete ? formatUnits(raw) : `At least ${formatUnits(raw)}`);
+const feeHint = (unknown: number) => (unknown ? `${unknown} trade${unknown === 1 ? "" : "s"} with an unknown fee are not included.` : undefined);
 const ratio = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}% (${n} of ${d})` : "No data yet");
 
 export function AnalyticsView({ slug }: { slug: string }) {
@@ -1336,8 +1344,13 @@ export function AnalyticsView({ slug }: { slug: string }) {
             <Stat label={`Trading volume (${unit})`} value={formatUnits(a.activity.volumeRaw)} hint={`${a.activity.trades} trades, ${a.activity.directSwaps} outcome-to-outcome`} />
             <Stat label="Commitments" value={a.activity.commitments} />
             <Stat label="Refunds" value={a.activity.refunds} />
-            <Stat label={`Fees to DAO (${unit})`} value={a.activity.feeDaoRaw === null ? "Unknown" : formatUnits(a.activity.feeDaoRaw)} hint={a.activity.unknownFeeTrades ? `${a.activity.unknownFeeTrades} trades with unknown fee` : undefined} />
-            <Stat label={`Fees to creator (${unit})`} value={a.activity.feeCreatorRaw === null ? "Unknown" : formatUnits(a.activity.feeCreatorRaw)} />
+            <Stat label={`Fees to DAO (${unit})`} value={feeValue(a.activity.feeDaoRaw, a.activity.feesComplete)} hint={feeHint(a.activity.unknownFeeTrades)} />
+            <Stat label={`Fees to creator (${unit})`} value={feeValue(a.activity.feeCreatorRaw, a.activity.feesComplete)} hint={feeHint(a.activity.unknownFeeTrades)} />
+            <Stat
+              label="Repeat operators"
+              value={a.operators.qa ? "Not counted" : ratio(a.operators.withTwoOrMoreCampaigns, a.operators.total)}
+              hint={a.operators.qa ? "This is a QA workspace: its campaigns are tests." : "Wallets that published two or more campaigns here."}
+            />
           </dl>
           {a.activity.commitments + a.activity.trades + a.activity.refunds === 0 && <Empty title="No confirmed activity in this date range." />}
           {a.campaigns.length > 0 && (

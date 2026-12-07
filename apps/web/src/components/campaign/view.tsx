@@ -50,7 +50,8 @@ export function CampaignView({ network, slug, id, initial }: { network: Network;
       <div className="grid min-w-0 content-start gap-6">
         <header className="grid gap-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <Link href={`/${network}/c/${slug}`} className="text-muted hover:text-ink">
+            <Link href={`/${network}/c/${slug}`} className="inline-flex items-center gap-2 hover:underline" style={{ color: campaign.workspaceAccent }}>
+              {campaign.workspaceLogoUrl && <img src={campaign.workspaceLogoUrl} alt="" width={28} height={28} className="h-7 w-7 rounded-md object-contain" />}
               {campaign.workspaceName}
             </Link>
             <span className="text-faint" aria-hidden>

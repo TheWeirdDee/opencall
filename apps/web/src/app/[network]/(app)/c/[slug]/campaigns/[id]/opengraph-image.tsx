@@ -16,7 +16,7 @@ export default async function Image({ params }: { params: Promise<{ network: Net
         <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 30 }}>
           <div style={{ width: 44, height: 44, borderRadius: 12, background: "#D3F36C" }} />
           <span>OpenCall</span>
-          <span style={{ marginLeft: "auto", fontSize: 24, color: network === "devnet" ? "#F2B84B" : "#B9B6A9", border: "2px solid", borderRadius: 999, padding: "6px 18px" }}>
+          <span style={{ marginLeft: "auto", fontSize: 24, color: network === "devnet" ? "#F2B84B" : "#B9B6A9", fontFamily: "monospace", textTransform: "uppercase" }}>
             {network === "devnet" ? "Devnet test market" : "Mainnet"}
           </span>
         </div>
