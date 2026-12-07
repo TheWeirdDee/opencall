@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/dist
+**/.turbo
+.git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+**/wallets
+e2e-devnet-*.json
+test-results
+playwright-report
