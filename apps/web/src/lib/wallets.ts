@@ -25,7 +25,7 @@ export interface Available {
   id: string;
   name: string;
   icon: string | null;
-  connect(): Promise<SigningWallet>;
+  connect(silent?: boolean): Promise<SigningWallet>;
 }
 
 const chainOf = (network: Network) => (network === "devnet" ? "solana:devnet" : "solana:mainnet");
@@ -52,7 +52,7 @@ interface DisconnectFeature {
 const feature = <T>(wallet: Wallet, name: string): Feature<T> => (wallet.features as Record<string, unknown>)[name] as T | undefined;
 
 function usable(wallet: Wallet, network: Network): boolean {
-  const supportsChain = wallet.chains.some((c) => c === chainOf(network) || c === "solana:mainnet" || c === "solana:devnet");
+  const supportsChain = wallet.chains.includes(chainOf(network));
   return (
     supportsChain &&
     !!feature(wallet, "standard:connect") &&
@@ -103,10 +103,10 @@ export function discoverWallets(network: Network, onChange: (wallets: Available[
           id: `standard:${wallet.name}`,
           name: wallet.name,
           icon: wallet.icon,
-          async connect() {
-            const { accounts } = await feature<ConnectFeature>(wallet, "standard:connect")!.connect();
-            const account = accounts.find((a) => a.chains.length === 0 || a.chains.some((c) => c.startsWith("solana:"))) ?? accounts[0];
-            if (!account) throw new Error("The wallet did not share an account.");
+          async connect(silent = false) {
+            const { accounts } = await feature<ConnectFeature>(wallet, "standard:connect")!.connect({ silent });
+            const account = accounts.find((a) => a.chains.length === 0 || a.chains.includes(chainOf(network)));
+            if (!account) throw new Error(`The wallet did not share an account for ${network}.`);
             return adapt(wallet, account, network);
           },
         })),

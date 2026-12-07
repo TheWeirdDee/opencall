@@ -57,7 +57,7 @@ interface Stats {
 export const revalidate = 60;
 
 const EXPLORER = (signature: string) => `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
-// Transactions from the recorded devnet lifecycle run (see README, Verification).
+// Example devnet transactions for independent inspection.
 const PROOF = {
   create: "77zk1F3apD1r2QjGExmzs8SAkxhfuNnCcBuBRQZGp7drsdPNRY8qMAD5fjC5c8TBa3fHLrYvG4g7hebiNo1mn6x",
   launch: "5ZgkGoS3ZRvc5t3A3BZNpDxANSiP3ev9ZP9ScLAMdEz3wbS3K72dC832yDvK3PbzzKXxDRtrs2RXNV72ctRF56CW",
@@ -119,14 +119,14 @@ const personas: { icon: LucideIcon; title: string; lead: string; body: string }[
     icon: SearchCheck,
     title: "Builders and analysts",
     lead: "You need proof, not a pitch deck.",
-    body: "Every number on a campaign comes from Solana. Signed briefs, decoded transactions and CSV exports let you audit what happened without trusting OpenCall.",
+    body: "Funding balances and trading state come from Solana. Signed briefs, decoded transactions and CSV exports let you inspect the rules and verify on-chain activity.",
   },
 ];
 
 const solanaFigures = [
-  { value: "0.000005", unit: "SOL", label: "network fee per transaction" },
-  { value: "1.48", unit: "s", label: "median time to confirm" },
-  { value: "32/32", unit: "", label: "PREDICT transactions finalized" },
+  { value: "Signed", unit: "", label: "your wallet approves financial actions" },
+  { value: "Public", unit: "", label: "on-chain commitments and settlement" },
+  { value: "SPL", unit: "", label: "outcome tokens held in your wallet" },
 ];
 
 const solana: { icon: LucideIcon; title: string; body: string }[] = [
@@ -347,7 +347,7 @@ export default async function Landing() {
               ))}
             </ul>
             <p className="text-center text-sm text-[#4a473f]">
-              Figures from our recorded devnet run on 7 December 2026:{" "}
+              Inspect example devnet transactions:{" "}
               <a className={proofLink} href={EXPLORER(PROOF.create)} target="_blank" rel="noopener noreferrer">
                 vault created
               </a>
@@ -386,7 +386,7 @@ export default async function Landing() {
               <div className="grid gap-4">
                 <h3 className="font-display text-2xl">Try the whole thing on devnet.</h3>
                 <ol className="grid gap-2 text-muted sm:grid-cols-3 sm:gap-6">
-                  {["Create a test wallet in your browser.", "Get test tokens from the PREDICT faucet.", "Commit, trade or claim in a real devnet campaign."].map((t, i) => (
+                  {["Create a test wallet in your browser.", "Receive a starter kit of test SOL and test tokens.", "Commit, trade or claim in a real devnet campaign."].map((t, i) => (
                     <li key={t} className="flex gap-3">
                       <span className="num font-mono text-lime">{i + 1}</span>
                       {t}

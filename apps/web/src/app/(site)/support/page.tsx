@@ -15,7 +15,7 @@ export default function Support() {
           Check the <Link href="/status">status page</Link> first. If Solana RPC or the indexer is degraded, OpenCall pauses financial actions until data can be verified.
         </li>
         <li>
-          Look up your transaction in <Link href="/devnet/activity">Activity</Link> or on the <Link href="/devnet/evidence">evidence page</Link>. Every page shows a request ID with errors: include
+          Look up your transaction in <Link href="/devnet/activity">Activity</Link> or on the <Link href="/devnet/evidence">evidence page</Link>. If an error shows a reference ID, include
           it in your report.
         </li>
         <li>

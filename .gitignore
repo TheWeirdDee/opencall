@@ -24,6 +24,7 @@ wallets/
 
 # private planning material never belongs here
 *PRD*.md
+*prd*.md
 LEDGER.md
 private/
 

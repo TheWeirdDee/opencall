@@ -30,7 +30,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Why only devnet?",
-    a: "Mainnet transactions stay disabled until OpenCall has been reviewed for real-money use. Devnet runs the same PREDICT program with test tokens, so you can try the full lifecycle without risk.",
+    a: "Mainnet transactions stay disabled until OpenCall has been reviewed for real-money use. Devnet runs the same PREDICT program with test tokens, so you can try the lifecycle without using real money.",
   },
   {
     q: "Do I need a crypto wallet?",
