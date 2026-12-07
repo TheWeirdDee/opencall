@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import { REPOSITORY } from "@/components/chrome";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "Terms" };
+export const metadata: Metadata = pageMeta("Terms", "The terms for using OpenCall, a community prediction market tool on Solana.", "/terms");
 
 export default function Terms() {
   return (

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import { DOCS } from "@/lib/docs";
 
-export const metadata: Metadata = { title: "Docs" };
+export const metadata: Metadata = pageMeta("Docs", "Guides for OpenCall community operators and members, on Solana devnet with test tokens.", "/docs");
 
 const blurbs: Record<string, string> = {
   "/docs/getting-started": "Create a test wallet, get test tokens and take part in a devnet campaign in a few minutes.",
@@ -20,7 +21,7 @@ export default function Docs() {
       <header className="grid gap-4 border-b border-line pb-8">
         <p className="text-xs font-medium uppercase tracking-[0.2em] text-faint">Documentation</p>
         <h1 className="font-display text-5xl leading-tight sm:text-6xl">
-          Learn <em className="italic text-lime">OpenCall.</em>
+          Learn <em className="text-lime">OpenCall.</em>
         </h1>
         <p className="max-w-2xl text-lg text-muted">
           Guides for community operators and members. OpenCall runs on Solana devnet with test tokens through the PREDICT program. Mainnet transactions are not enabled.

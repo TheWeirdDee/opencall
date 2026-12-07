@@ -1,0 +1,268 @@
+// Devnet end-to-end run through the OpenCall API: community, request, approval, signed brief,
+// vault creation, commitments, keeper launch, committer claims, trades, evidence, resolution
+// and claims. Every transaction is prepared by the API, checked against the allowed programs,
+// signed locally with a real devnet key and broadcast through the API.
+//
+// Usage: pnpm e2e:devnet
+//   E2E_API          API base including network, default http://localhost:4000/api/v1/devnet
+//   E2E_ORIGIN       Origin the API trusts (APP_ORIGIN), default http://localhost:3000
+//   E2E_WALLETS_DIR  Folder with authority.json, committer1.json, committer2.json, trader.json
+//                    (Solana CLI keypair files). Keys never leave this machine.
+//   E2E_MINT_AUTHORITY=1  The deployment's collateral mint is a test mint owned by authority.json:
+//                    the script mints test collateral to each participant. Otherwise each wallet
+//                    must already hold at least 10 units of the collateral (for example mUSDC).
+//   E2E_OUT          Where to write the JSON evidence log, default ./e2e-devnet-<time>.json
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { Keypair, Transaction, Connection, PublicKey, SystemProgram, sendAndConfirmTransaction } from "@solana/web3.js";
+import * as spl from "@solana/spl-token";
+import bs58 from "bs58";
+import nacl from "tweetnacl";
+
+const API = process.env.E2E_API ?? "http://localhost:4000/api/v1/devnet";
+const ORIGIN = process.env.E2E_ORIGIN ?? "http://localhost:3000";
+const RPC = process.env.DEVNET_RPC_PRIMARY || "https://api.devnet.solana.com";
+const WALLETS = process.env.E2E_WALLETS_DIR;
+if (!WALLETS) throw new Error("Set E2E_WALLETS_DIR to a folder of devnet keypair files.");
+const MINT_AUTHORITY = process.env.E2E_MINT_AUTHORITY === "1";
+const ATA_PROGRAM = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+const COMPUTE = "ComputeBudget111111111111111111111111111111";
+const MEMO = "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+
+const load = (n) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(`${WALLETS}/${n}.json`, "utf8"))));
+const who = { authority: load("authority"), alice: load("committer1"), bob: load("committer2"), trader: load("trader") };
+const conn = new Connection(RPC, "confirmed");
+const log = [];
+const t0 = Date.now();
+const note = (step, data = {}) => {
+  const line = { at: new Date().toISOString(), s: ((Date.now() - t0) / 1000).toFixed(1), step, ...data };
+  log.push(line);
+  console.log(JSON.stringify(line));
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+class Client {
+  constructor(name, kp) {
+    this.name = name;
+    this.kp = kp;
+    this.wallet = kp.publicKey.toBase58();
+    this.cookie = "";
+    this.csrf = "";
+  }
+  async call(method, path, body, headers = {}) {
+    const res = await fetch(API + path, {
+      method,
+      headers: {
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+        ...(method !== "GET" ? { origin: ORIGIN, "x-csrf-token": this.csrf } : {}),
+        ...(this.cookie ? { cookie: this.cookie } : {}),
+        ...headers,
+      },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    const set = res.headers.getSetCookie?.() ?? [];
+    for (const c of set) if (c.startsWith("oc_") || c.includes("devnet")) this.cookie = c.split(";")[0];
+    const text = await res.text();
+    let json;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = { raw: text };
+    }
+    if (!res.ok) {
+      const err = new Error(`${this.name} ${method} ${path} -> ${res.status} ${json?.error?.code ?? ""}: ${json?.error?.message ?? text.slice(0, 300)}`);
+      err.status = res.status;
+      err.body = json;
+      throw err;
+    }
+    return json.data;
+  }
+  signText(message) {
+    return bs58.encode(nacl.sign.detached(new TextEncoder().encode(message), this.kp.secretKey));
+  }
+  async login() {
+    const ch = await this.call("POST", "/auth/challenge", { wallet: this.wallet, origin: ORIGIN });
+    const v = await this.call("POST", "/auth/verify", { challengeId: ch.challengeId, wallet: this.wallet, signature: this.signText(ch.message) });
+    this.csrf = v.csrfToken;
+    note("login", { who: this.name, wallet: this.wallet });
+  }
+  async op(input, label) {
+    const prepared = await this.call("POST", "/operations/prepare", input, { "idempotency-key": crypto.randomUUID() });
+    const tx = Transaction.from(Buffer.from(prepared.transaction, "base64"));
+    if (tx.feePayer?.toBase58() !== this.wallet) throw new Error("fee payer mismatch");
+    const allowed = new Set([prepared.programId, COMPUTE, ATA_PROGRAM, MEMO]);
+    if (!tx.instructions.every((ix) => allowed.has(ix.programId.toBase58()))) throw new Error("unexpected instruction");
+    tx.partialSign(this.kp);
+    let operation = await this.call("POST", `/operations/${prepared.operationId}/broadcast`, { signedTransaction: tx.serialize().toString("base64") });
+    const deadline = Date.now() + 90_000;
+    while (["signed", "broadcast", "broadcast_unknown"].includes(operation.status) && Date.now() < deadline) {
+      await sleep(2000);
+      operation = await this.call("GET", `/operations/${operation.id}`);
+    }
+    note("operation", { who: this.name, label: label ?? input.action, status: operation.status, signature: operation.signature, error: operation.error ?? undefined });
+    if (!["confirmed", "finalized"].includes(operation.status)) throw new Error(`${label ?? input.action} ended ${operation.status}: ${operation.error ?? ""}`);
+    return operation;
+  }
+}
+
+async function fund() {
+  const res = await fetch(`${API}/config`);
+  const MINT = new PublicKey((await res.json()).data.collateralMint);
+  note("config", { mint: MINT.toBase58() });
+  const amounts = { alice: 50_000_000n, bob: 50_000_000n, trader: 50_000_000n };
+  for (const [name, amount] of Object.entries(amounts)) {
+    const owner = who[name].publicKey;
+    const ata = await spl.getOrCreateAssociatedTokenAccount(conn, who.authority, MINT, owner);
+    if (MINT_AUTHORITY && ata.amount < amount) {
+      // Test collateral from a mint the authority controls, like a faucet would.
+      await spl.mintTo(conn, who.authority, MINT, ata.address, who.authority, amount - ata.amount);
+    } else if (!MINT_AUTHORITY && ata.amount < 10_000_000n) {
+      throw new Error(`${name} (${owner.toBase58()}) needs at least 10 units of collateral; claim test funds first.`);
+    }
+  }
+  for (const [name, kp] of Object.entries(who)) {
+    let sol = await conn.getBalance(kp.publicKey);
+    if (name !== "authority" && sol < 50_000_000) {
+      const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: who.authority.publicKey, toPubkey: kp.publicKey, lamports: 100_000_000 - sol }));
+      await sendAndConfirmTransaction(conn, tx, [who.authority]);
+      sol = await conn.getBalance(kp.publicKey);
+    }
+    note("balance", { who: name, sol: sol / 1e9 });
+  }
+}
+
+async function waitFor(client, id, predicate, label, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  let last;
+  while (Date.now() < deadline) {
+    last = await client.call("GET", `/campaigns/${id}`).catch((e) => ({ error: e.message }));
+    if (predicate(last)) return last;
+    await sleep(5000);
+  }
+  throw new Error(`timed out waiting for ${label}; last state ${last?.state ?? JSON.stringify(last).slice(0, 300)}`);
+}
+
+async function main() {
+  await fund();
+  const A = new Client("authority", who.authority);
+  const alice = new Client("alice", who.alice);
+  const bob = new Client("bob", who.bob);
+  const trader = new Client("trader", who.trader);
+  for (const c of [A, alice, bob, trader]) await c.login();
+
+  const slug = `e2e-${Date.now().toString(36)}`;
+  const ws = await A.call("POST", "/workspaces", { name: "OpenCall QA Lab", slug, description: "End-to-end test community on devnet." });
+  note("workspace", { id: ws.id, slug });
+
+  const commit = 120;
+  const market = 600;
+  const cutoff = new Date(Date.now() + (commit + market + 120) * 1000).toISOString();
+  const request = await alice.call("POST", `/workspaces/${ws.id}/requests`, {
+    question: "Will the OpenCall QA market resolve YES in this devnet test run?",
+    context: "Automated end-to-end check of the OpenCall request to claim lifecycle.",
+    category: "community",
+    sources: ["https://github.com/TheWeirdDee/opencall"],
+    excerpt: "",
+    proposedYes: "The QA authority resolves YES after trading ends, citing the run log.",
+    proposedNo: "The QA authority resolves NO after trading ends, citing the run log.",
+    eventCutoff: cutoff,
+  });
+  note("request", { id: request.id });
+  await bob.call("PUT", `/requests/${request.id}/support`);
+  await A.call("POST", `/requests/${request.id}/decision`, { decision: "approve", reason: "Clear and checkable.", revision: request.revision ?? 1 });
+  note("request approved");
+
+  let campaign = await A.call("POST", `/workspaces/${ws.id}/campaigns`, { requestId: request.id });
+  note("draft", { id: campaign.id });
+  const draft = {
+    requestId: request.id,
+    question: "Will the OpenCall QA market resolve YES in this devnet test run?",
+    onChainName: "OpenCall QA run",
+    yesCondition: "The QA authority resolves YES after trading ends, citing the run log.",
+    noCondition: "The QA authority resolves NO after trading ends, citing the run log.",
+    eventCutoff: cutoff,
+    displayTimeZone: "UTC",
+    sources: ["https://github.com/TheWeirdDee/opencall"],
+    sourcePolicy: "The run log in the repository is the only source. If it is unavailable, resolve NO.",
+    postponementRule: "If the run is cancelled before trading ends, the authority resolves NO.",
+    authority: A.wallet,
+    minTotalRaw: "10000000",
+    commitDurationSecs: commit,
+    marketDurationSecs: market,
+  };
+  campaign = await A.call("PATCH", `/campaigns/${campaign.id}`, draft);
+  const id = campaign.id;
+  const preview = await A.call("GET", `/campaigns/${id}/brief/preview`);
+  note("brief preview", { hash: preview.hash, warnings: preview.warnings });
+  await A.call("POST", `/campaigns/${id}/brief/sign`, { brief: preview.brief, signature: A.signText(preview.message) });
+  note("brief signed");
+
+  await A.op({ action: "CREATE_VAULT", campaignId: id });
+  campaign = await waitFor(A, id, (c) => c.publication === "published", "publication", 60_000).catch(async (e) => {
+    note("publish recovery", { reason: e.message });
+    await A.call("POST", `/campaigns/${id}/publish`, {});
+    return waitFor(A, id, (c) => c.publication === "published", "publication", 60_000);
+  });
+  note("published", { state: campaign.state, vault: campaign.vault ?? campaign.vaultPda });
+
+  await alice.op({ action: "COMMIT", campaignId: id, side: "yes", amountRaw: "6000000" }, "COMMIT yes 6");
+  await bob.op({ action: "COMMIT", campaignId: id, side: "no", amountRaw: "5000000" }, "COMMIT no 5");
+  campaign = await A.call("GET", `/campaigns/${id}`);
+  note("funding", { state: campaign.state });
+
+  campaign = await waitFor(A, id, (c) => c.state === "live", "keeper launch", (commit + 300) * 1000);
+  note("live", { state: campaign.state, market: campaign.market ?? campaign.marketPda });
+
+  await alice.op({ action: "CLAIM_COMMITTER", campaignId: id }, "CLAIM_COMMITTER alice");
+  await bob.op({ action: "CLAIM_COMMITTER", campaignId: id }, "CLAIM_COMMITTER bob");
+
+  for (const [direction, amountRaw] of [["usdcToYes", "4000000"], ["usdcToNo", "1000000"], ["noToUsdc", "500000"]]) {
+    const quote = await trader.call("POST", `/campaigns/${id}/quote`, { direction, amountRaw, slippageBps: 100, wallet: trader.wallet });
+    note("quote", { direction, amountRaw, out: quote.estimatedOutRaw, min: quote.minOutRaw, fee: quote.feeRaw, impactBps: quote.priceImpactBps });
+    await trader.op({ action: "SWAP", campaignId: id, quoteId: quote.quoteId }, `SWAP ${direction}`);
+  }
+
+  const ev = await bob.call("POST", `/campaigns/${id}/evidence`, {
+    sourceUrl: "https://github.com/TheWeirdDee/opencall",
+    observedAt: new Date().toISOString(),
+    summary: "The run completed every lifecycle step, so the YES condition holds.",
+    proposedSide: "yes",
+  });
+  await A.call("PATCH", `/evidence/${ev.id}/review`, { status: "approved", reason: "Matches the run log." });
+  note("evidence reviewed", { id: ev.id });
+
+  campaign = await waitFor(A, id, (c) => ["trading_ended", "resolution_pending"].includes(c.state), "trading end", (market + 120) * 1000);
+  note("trading ended", { state: campaign.state });
+
+  const rationale = "Every step of the QA run completed on devnet, which meets the YES condition in the brief.";
+  const rp = await A.call("POST", `/campaigns/${id}/resolution-preview`, { side: "yes", rationale, evidenceIds: [ev.id] });
+  const intent = await A.call("POST", `/campaigns/${id}/resolution-intent`, { side: "yes", rationale, evidenceIds: [ev.id], signature: A.signText(rp.message) });
+  await A.op({ action: "RESOLVE", campaignId: id, resolutionIntentId: intent.id });
+  campaign = await waitFor(A, id, (c) => c.state === "resolved", "resolved", 60_000);
+  note("resolved", { winner: campaign.winner ?? campaign.winningSide });
+
+  for (const c of [trader, alice, bob]) {
+    const pos = await c.call("GET", `/campaigns/${id}/position?wallet=${c.wallet}`);
+    note("position", { who: c.name, yes: pos.yesRaw, no: pos.noRaw, pendingYes: pos.lp?.pendingYesRaw, pendingNo: pos.lp?.pendingNoRaw });
+    if (pos.lp && (pos.lp.pendingYesRaw !== "0" || pos.lp.pendingNoRaw !== "0")) {
+      await c.op({ action: "CLAIM_RESIDUALS", campaignId: id }, `CLAIM_RESIDUALS ${c.name}`).catch((e) => note("residuals skipped", { who: c.name, reason: e.message }));
+    }
+    await c.op({ action: "CLAIM_WINNINGS", campaignId: id }, `CLAIM_WINNINGS ${c.name}`).catch((e) => note("claim failed", { who: c.name, reason: e.message }));
+  }
+
+  await sleep(20_000);
+  const history = await A.call("GET", `/campaigns/${id}/history`).catch((e) => ({ error: e.message }));
+  const stats = await A.call("GET", "/stats");
+  note("done", { campaign: id, slug, url: `${ORIGIN}/devnet/c/${slug}/campaigns/${id}`, stats, historyCount: history?.items?.length ?? history?.length ?? null });
+}
+
+main()
+  .catch((e) => {
+    note("FAILED", { message: e.message, body: e.body });
+    process.exitCode = 1;
+  })
+  .finally(() => {
+    const out = process.env.E2E_OUT ?? `e2e-devnet-${t0}.json`;
+    fs.writeFileSync(out, JSON.stringify(log, null, 2));
+    console.log("evidence:", out);
+  });

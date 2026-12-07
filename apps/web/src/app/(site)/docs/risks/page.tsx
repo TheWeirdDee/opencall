@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "Market risks" };
+export const metadata: Metadata = pageMeta("Market risks", "What can go wrong in a community prediction market, and what OpenCall can and cannot do about it.", "/docs/risks");
 
 export default function Risks() {
   return (

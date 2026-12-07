@@ -15,9 +15,10 @@ import { Badge, Button, Dialog, Notice, cx } from "./ui";
 
 export function NetworkBanner() {
   const { network } = useWallet();
+  if (network === "devnet") return null;
   return (
-    <div className={cx("border-b px-5 py-2 text-center text-xs", network === "devnet" ? "border-amber/30 bg-amber/10 text-amber" : "border-danger/30 bg-danger/10 text-danger")} role="note">
-      {network === "devnet" ? COPY.devnetBanner : COPY.mainnetDisabled}
+    <div className="border-b border-danger/30 bg-danger/10 px-5 py-2 text-center text-xs text-danger" role="note">
+      {COPY.mainnetDisabled}
     </div>
   );
 }

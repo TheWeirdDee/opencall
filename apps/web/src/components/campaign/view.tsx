@@ -153,6 +153,7 @@ function TradingSummary({ campaign, unit }: { campaign: CampaignDto; unit: strin
   const history = useHistory(campaign.network, campaign.id);
   if (!market) return <p className="text-sm text-muted">Verifying the linked market account.</p>;
   const volume = (history.data?.events ?? []).filter((e) => e.type === "swap").reduce((sum, e) => sum + BigInt(e.collateralRaw ?? 0), 0n);
+  const lastSample = history.data?.samples?.at(-1);
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -165,8 +166,22 @@ function TradingSummary({ campaign, unit }: { campaign: CampaignDto; unit: strin
           </div>
         ) : (
           <div>
-            <p className="text-sm text-muted">{market.priceYes === null ? "Last verified" : "Indicative YES price"}</p>
-            <p className="num text-3xl text-ink">{percent(market.priceYes)}</p>
+            {market.priceYes !== null ? (
+              <>
+                <p className="text-sm text-muted">Indicative YES price</p>
+                <p className="num text-3xl text-ink">{percent(market.priceYes)}</p>
+              </>
+            ) : lastSample ? (
+              <>
+                <p className="text-sm text-muted">Last YES price before trading closed</p>
+                <p className="num text-3xl text-ink">{(lastSample.priceBps / 100).toFixed(1)}%</p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-muted">YES price</p>
+                <p className="text-3xl text-muted">Trading closed</p>
+              </>
+            )}
           </div>
         )}
         <p className="text-sm text-muted">Trading ends {utc(market.endTs)}</p>
@@ -192,7 +207,7 @@ function PriceChart({ history }: { history: HistoryDto | undefined }) {
         <ResponsiveContainer>
           <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
             <CartesianGrid stroke="#33332d" vertical={false} />
-            <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} scale="time" tickFormatter={(t) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} stroke="#8f8c80" fontSize={11} />
+            <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} scale="time" tickFormatter={(t) => new Date(t).toISOString().slice(11, 16)} stroke="#8f8c80" fontSize={11} />
             <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}%`} stroke="#8f8c80" fontSize={11} />
             <Tooltip contentStyle={{ background: "#1a1a18", border: "1px solid #33332d", borderRadius: 12 }} labelFormatter={(t) => local(new Date(Number(t)))} formatter={(v) => [`${Number(v).toFixed(1)}%`, "YES"]} />
             <Line type="stepAfter" dataKey="p" stroke="#d3f36c" dot={false} strokeWidth={2} isAnimationActive={false} />
@@ -200,7 +215,7 @@ function PriceChart({ history }: { history: HistoryDto | undefined }) {
         </ResponsiveContainer>
       </div>
       <figcaption className="text-xs text-faint">
-        {points.length} samples of the indicative YES price from verified on-chain reserves. Gaps are periods without samples, not interpolated trades.
+        {points.length} samples of the indicative YES price from verified on-chain reserves. Times in UTC. Gaps are periods without samples, not interpolated trades.
       </figcaption>
     </figure>
   );

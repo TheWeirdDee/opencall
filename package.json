@@ -19,6 +19,7 @@
     "test:e2e": "playwright test",
     "infra:up": "tsx scripts/infra-up.ts",
     "db:migrate": "tsx scripts/migrate.ts",
+    "e2e:devnet": "node scripts/devnet-e2e.mjs",
     "db:generate": "pnpm --filter @opencall/db generate"
   },
   "devDependencies": {

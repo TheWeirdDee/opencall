@@ -20,13 +20,10 @@ export function LandingMotion({ children }: { children: ReactNode }) {
         const entrance = gsap.timeline({ defaults: { ease: "power3.out", duration: 0.85 } });
         entrance
           .from("header", { y: -12, opacity: 0, duration: 0.6 })
-          .from(hero.querySelectorAll("h1, h1 + p, h1 + p + div"), {
-            y: 28, opacity: 0, stagger: 0.13,
-          }, "-=0.3")
-          .from(hero.querySelectorAll("figure"), { x: 24, opacity: 0 }, "-=0.7")
-          .from(hero.querySelectorAll("figure li"), {
-            x: 16, opacity: 0, stagger: 0.1, duration: 0.5,
-          }, "-=0.5");
+          .from(hero.querySelectorAll("canvas"), { opacity: 0, duration: 1.6, ease: "power2.out" }, 0)
+          .from(hero.querySelectorAll("[data-hero] > *"), {
+            y: 28, opacity: 0, stagger: 0.12,
+          }, 0.2);
 
         sections.slice(1).forEach((section) => {
           const content = section.lastElementChild;
@@ -35,7 +32,7 @@ export function LandingMotion({ children }: { children: ReactNode }) {
             y: 30, opacity: 0, duration: 0.8, stagger: 0.12, ease: "power3.out",
             scrollTrigger: { trigger: section, start: "top 85%", once: true },
           });
-          const cards = section.querySelectorAll("li, dl > div");
+          const cards = Array.from(section.querySelectorAll("li, dl > div")).filter((el) => !el.closest(".oc-marquee"));
           if (cards.length) {
             gsap.from(cards, {
               y: 18, opacity: 0, duration: 0.65, stagger: 0.09, ease: "power2.out",

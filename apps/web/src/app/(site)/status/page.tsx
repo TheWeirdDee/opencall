@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import type { Network } from "@opencall/shared";
 import { serverGet } from "@/lib/api";
 
-export const metadata: Metadata = { title: "Status" };
+export const metadata: Metadata = pageMeta("Status", "Live checks of the OpenCall API, database, Solana RPC and background services.", "/status");
 export const dynamic = "force-dynamic";
 
 interface Status {

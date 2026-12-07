@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import { REPOSITORY } from "@/components/chrome";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "Support" };
+export const metadata: Metadata = pageMeta("Support", "How to get help with OpenCall, report a problem or ask about a transaction.", "/support");
 
 export default function Support() {
   return (

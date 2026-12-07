@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
+// Rewrites are resolved when the app is built, not when it starts: set API_INTERNAL_URL in the
+// build environment (on Vercel, as a project environment variable) or /api/v1 points at localhost.
 const api = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(/\/$/, "");
+if (process.env.VERCEL && !process.env.API_INTERNAL_URL) {
+  throw new Error("API_INTERNAL_URL must be set for a Vercel build: /api/v1 is proxied to it.");
+}
 const faucet = "https://pm-amm-devnet.vercel.app";
 const dev = process.env.NODE_ENV !== "production";
 

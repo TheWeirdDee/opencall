@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "For community operators" };
+export const metadata: Metadata = pageMeta("For community operators", "Set up a community, review requests, sign a brief, publish a vault and resolve the market.", "/docs/operators");
 
 export default function Operators() {
   return (

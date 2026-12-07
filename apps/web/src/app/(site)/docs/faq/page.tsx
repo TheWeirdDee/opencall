@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import { Prose } from "@/components/prose";
 import { FAQ } from "@/lib/faq";
 
-export const metadata: Metadata = { title: "FAQ" };
+export const metadata: Metadata = pageMeta("FAQ", "Short answers about OpenCall commitments, refunds, resolution, fees and devnet.", "/docs/faq");
 
 export default function FaqPage() {
   return (

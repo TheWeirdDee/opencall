@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "Verify a campaign" };
+export const metadata: Metadata = pageMeta("Verify a campaign", "Check a campaign's signed rules, its Ed25519 signature and its on-chain binding yourself.", "/docs/verify");
 
 const script = `// Node 20+. npm install tweetnacl bs58
 const nacl = require("tweetnacl");

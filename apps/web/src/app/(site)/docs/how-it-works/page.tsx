@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "How it works" };
+export const metadata: Metadata = pageMeta("How it works", "Requests, signed briefs, commitments, launch, trading and settlement on OpenCall in detail.", "/docs/how-it-works");
 
 export default function HowItWorks() {
   return (

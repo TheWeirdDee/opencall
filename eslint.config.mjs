@@ -19,4 +19,8 @@ export default tseslint.config(
       eqeqeq: ["error", "always"],
     },
   },
+  {
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: { fetch: "readonly", setTimeout: "readonly", TextEncoder: "readonly" } },
+  },
 );

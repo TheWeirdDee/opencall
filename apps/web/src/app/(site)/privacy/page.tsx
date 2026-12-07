@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import { REPOSITORY } from "@/components/chrome";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "Privacy" };
+export const metadata: Metadata = pageMeta("Privacy", "What OpenCall stores, what is public on Solana, and how to ask for your data to be removed.", "/privacy");
 
 export default function Privacy() {
   return (

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "Getting started" };
+export const metadata: Metadata = pageMeta("Getting started", "Create a test wallet, get test tokens and take part in a devnet campaign in a few minutes.", "/docs/getting-started");
 
 export default function GettingStarted() {
   return (

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import { Prose } from "@/components/prose";
 
-export const metadata: Metadata = { title: "For members" };
+export const metadata: Metadata = pageMeta("For members", "Ask questions, commit opening liquidity, trade, refund and claim on OpenCall.", "/docs/members");
 
 export default function Members() {
   return (
