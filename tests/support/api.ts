@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import bs58 from "bs58";
 import nacl from "tweetnacl";
-import type { FastifyInstance } from "fastify";
+
 import { createCore, type Core } from "@opencall/core";
 import { buildApp } from "../../apps/api/src/app";
 import { loadApiConfig } from "../../apps/api/src/config";
@@ -11,7 +11,7 @@ import { loadApiConfig } from "../../apps/api/src/config";
 export const ORIGIN = "http://localhost:3000";
 
 export interface Harness {
-  app: FastifyInstance;
+  app: Awaited<ReturnType<typeof buildApp>>;
   core: Core;
   close: () => Promise<void>;
 }

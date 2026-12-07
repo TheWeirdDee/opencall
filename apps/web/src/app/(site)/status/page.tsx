@@ -1,0 +1,71 @@
+import type { Metadata } from "next";
+import type { Network } from "@opencall/shared";
+import { serverGet } from "@/lib/api";
+
+export const metadata: Metadata = { title: "Status" };
+export const dynamic = "force-dynamic";
+
+interface Status {
+  network: Network;
+  release: string;
+  database: boolean;
+  rpc: { healthy: boolean; slot: number | null };
+  writesPaused: boolean | string;
+  services: { service: string; healthy: boolean; lastOk: string | null }[];
+}
+
+function Row({ label, ok, detail }: { label: string; ok: boolean | null; detail?: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3 text-sm">
+      <dt>{label}</dt>
+      <dd className="flex items-center gap-2">
+        <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${ok === null ? "bg-faint" : ok ? "bg-lime" : "bg-danger"}`} />
+        <span className={ok === false ? "text-danger" : "text-muted"}>{ok === null ? "Unknown" : ok ? "Operational" : "Degraded"}</span>
+        {detail && <span className="text-faint">· {detail}</span>}
+      </dd>
+    </div>
+  );
+}
+
+export default async function StatusPage() {
+  const networks: Network[] = ["devnet", "mainnet"];
+  const results = await Promise.all(networks.map((n) => serverGet<Status>(n, "/status", 0)));
+  const checkedAt = new Date().toISOString().replace("T", " ").slice(0, 19);
+  return (
+    <div className="grid gap-8">
+      <header className="grid gap-3 border-b border-line pb-8">
+        <h1 className="font-display text-5xl tracking-tight">Status</h1>
+        <p className="text-muted">Live checks made when this page loaded, at {checkedAt} UTC. No history or uptime figures are claimed.</p>
+      </header>
+      {networks.map((network, i) => {
+        const s = results[i];
+        return (
+          <section key={network} className="grid gap-2" aria-labelledby={`status-${network}`}>
+            <h2 id={`status-${network}`} className="text-xl font-medium capitalize">
+              {network}
+            </h2>
+            {!s ? (
+              <dl>
+                <Row label="OpenCall API" ok={false} detail="Not reachable" />
+              </dl>
+            ) : (
+              <dl>
+                <Row label="OpenCall API" ok={true} detail={`release ${s.release.slice(0, 7)}`} />
+                <Row label="Database" ok={s.database} />
+                <Row label="Solana RPC" ok={s.rpc.healthy} detail={s.rpc.slot ? `slot ${s.rpc.slot}` : undefined} />
+                {s.services.map((svc) => (
+                  <Row key={svc.service} label={svc.service[0].toUpperCase() + svc.service.slice(1)} ok={svc.healthy} detail={svc.lastOk ? `last success ${svc.lastOk.replace("T", " ").slice(0, 19)} UTC` : "no heartbeat yet"} />
+                ))}
+                <Row
+                  label="New transactions"
+                  ok={network === "mainnet" ? null : s.writesPaused === false}
+                  detail={network === "mainnet" ? "Disabled by configuration" : typeof s.writesPaused === "string" ? s.writesPaused : s.writesPaused ? "Paused by operators" : "Accepted"}
+                />
+              </dl>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}

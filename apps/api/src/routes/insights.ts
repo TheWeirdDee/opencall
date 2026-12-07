@@ -1,6 +1,6 @@
 // Workspace analytics and the public on-chain evidence ledger.
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, desc, eq, gte, inArray, lt, lte, or, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, desc, eq, gte, inArray, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { notFound, toCsv, workspaceAnalytics } from "@opencall/core";
 import { schema } from "@opencall/db";
@@ -129,6 +129,43 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
       }),
     );
   }
+
+  /** Public aggregate counts for the landing page. Every number is a database count of verified records. */
+  app.get("/stats", async (req) => {
+    const network = networkOf(req);
+    const publicCampaign = and(
+      eq(schema.campaigns.network, network),
+      inArray(schema.campaigns.publication, ["published", "quarantined"]),
+      eq(schema.campaigns.hidden, false),
+    );
+    const [communities] = await db
+      .select({ n: count() })
+      .from(schema.workspaces)
+      .where(and(eq(schema.workspaces.network, network), eq(schema.workspaces.status, "active")));
+    const [campaigns] = await db
+      .select({ n: count(), launched: count(schema.campaigns.launchedAt) })
+      .from(schema.campaigns)
+      .where(publicCampaign);
+    const [activity] = await db
+      .select({
+        transactions: countDistinct(schema.chainEvents.signature),
+        wallets: countDistinct(schema.chainEvents.actor),
+        qaTransactions: sql<number>`count(distinct ${schema.chainEvents.signature}) filter (where ${schema.workspaces.classification} = 'qa')`.mapWith(Number),
+      })
+      .from(schema.chainEvents)
+      .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.chainEvents.campaignId))
+      .innerJoin(schema.workspaces, eq(schema.workspaces.id, schema.campaigns.workspaceId))
+      .where(and(publicCampaign, ne(schema.chainEvents.finality, "dropped")));
+    return ok(req, {
+      network,
+      communities: communities.n,
+      publicCampaigns: campaigns.n,
+      launchedMarkets: campaigns.launched,
+      confirmedTransactions: activity.transactions,
+      qaTransactions: activity.qaTransactions,
+      wallets: activity.wallets,
+    });
+  });
 
   app.get("/evidence", async (req) => {
     const query = parse(filterSchema, req.query);

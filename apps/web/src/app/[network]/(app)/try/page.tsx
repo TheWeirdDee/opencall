@@ -1,0 +1,143 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { COPY, formatUnits, type CampaignSummaryDto } from "@opencall/shared";
+import { CampaignCard } from "@/components/lists";
+import { useWallet } from "@/components/providers";
+import { Address, Button, Empty, LinkButton, Loading, Notice, PageHeader, Panel } from "@/components/ui";
+import { get } from "@/lib/api";
+import { duration } from "@/lib/format";
+import { burnerExists, requestTestFunds } from "@/lib/wallets";
+
+interface Balances {
+  solLamports: string;
+  collateralRaw: string;
+}
+
+export default function TryPage() {
+  const { network, wallet, connect, setChooserOpen, me, ensureSession } = useWallet();
+  const queryClient = useQueryClient();
+  const [acknowledged, setAcknowledged] = useState(false);
+  const balances = useQuery({
+    queryKey: ["balances", network, wallet?.address],
+    queryFn: () => get<Balances>(network, `/wallets/${wallet!.address}/balances`),
+    enabled: !!wallet,
+    refetchInterval: 15_000,
+  });
+  const campaigns = useQuery({
+    queryKey: ["try-campaigns", network],
+    queryFn: () => get<CampaignSummaryDto[]>(network, "/campaigns?limit=12"),
+  });
+  const fund = useMutation({
+    mutationFn: async () => {
+      const result = await requestTestFunds(wallet!.address);
+      if (!result.ok) {
+        throw new Error(result.retryAfterSecs ? COPY.faucetLimited(duration(result.retryAfterSecs)) : result.message);
+      }
+      // Wait for the funds to show up on-chain before reporting success.
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const next = await get<Balances>(network, `/wallets/${wallet!.address}/balances`);
+        queryClient.setQueryData(["balances", network, wallet!.address], next);
+        if (BigInt(next.collateralRaw) > BigInt(balances.data?.collateralRaw ?? "0")) return result;
+      }
+      return result;
+    },
+  });
+
+  if (network !== "devnet") {
+    return (
+      <div className="grid gap-6">
+        <PageHeader title="Try OpenCall">Test wallets and test funds exist on devnet only.</PageHeader>
+        <Notice tone="amber">{COPY.mainnetDisabled}</Notice>
+        <LinkButton href="/devnet/try">Go to devnet</LinkButton>
+      </div>
+    );
+  }
+
+  const step = !wallet ? 1 : !me || me.wallet !== wallet.address ? 2 : BigInt(balances.data?.collateralRaw ?? "0") === 0n ? 3 : 4;
+
+  return (
+    <div className="grid gap-10">
+      <PageHeader title="Try OpenCall on devnet">
+        Use a disposable test wallet or your own wallet, get test tokens from the PREDICT devnet faucet, then commit or trade in a real devnet campaign.
+      </PageHeader>
+      <Notice tone="amber" title="Test tokens only">
+        Devnet uses test tokens with no real value. Nothing here can be exchanged for money.
+      </Notice>
+      <ol className="grid gap-4 lg:grid-cols-3">
+        <Panel as="div" className={`grid content-start gap-3 ${step === 1 ? "border-lime/50" : ""}`}>
+          <p className="text-xs text-faint">Step 1</p>
+          <h2 className="text-lg font-medium">Choose a wallet</h2>
+          {wallet ? (
+            <p className="text-sm text-muted">
+              Connected: <Address network={network} address={wallet.address} /> {wallet.kind === "burner" ? "(test wallet in this browser)" : ""}
+            </p>
+          ) : burnerExists() ? (
+            <Button onClick={() => connect("burner")}>Use my test wallet</Button>
+          ) : (
+            <>
+              <p className="text-sm text-muted">The test wallet key is stored only in this browser. Clearing site data deletes it.</p>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} />I understand this wallet is disposable and holds test tokens only.
+              </label>
+              <Button disabled={!acknowledged} onClick={() => connect("burner-create")}>
+                Create test wallet
+              </Button>
+              <Button variant="secondary" onClick={() => setChooserOpen(true)}>
+                Use my wallet
+              </Button>
+            </>
+          )}
+        </Panel>
+        <Panel as="div" className={`grid content-start gap-3 ${step === 2 ? "border-lime/50" : ""}`}>
+          <p className="text-xs text-faint">Step 2</p>
+          <h2 className="text-lg font-medium">Verify the wallet</h2>
+          <p className="text-sm text-muted">{COPY.authenticate}</p>
+          {wallet && (!me || me.wallet !== wallet.address) && <Button onClick={() => ensureSession().catch(() => {})}>Sign in</Button>}
+          {me && wallet && me.wallet === wallet.address && <p className="text-sm text-lime">Verified.</p>}
+        </Panel>
+        <Panel as="div" className={`grid content-start gap-3 ${step === 3 ? "border-lime/50" : ""}`}>
+          <p className="text-xs text-faint">Step 3</p>
+          <h2 className="text-lg font-medium">Get test funds</h2>
+          {balances.data && (
+            <p className="text-sm text-muted">
+              {COPY.demoBalance(formatUnits(balances.data.collateralRaw))} SOL for fees: {formatUnits(balances.data.solLamports, 9)}.
+            </p>
+          )}
+          <Button disabled={!wallet} busy={fund.isPending} onClick={() => fund.mutate()}>
+            Get test funds
+          </Button>
+          <div aria-live="polite" className="text-sm">
+            {fund.isPending && <p className="text-muted">{COPY.faucetPending}</p>}
+            {fund.isSuccess && (
+              <p className="text-lime">
+                Received from the faucet. <Address network={network} address={fund.data.signature} tx />
+              </p>
+            )}
+            {fund.error && <p className="text-danger">{(fund.error as Error).message}</p>}
+          </div>
+          <p className="text-xs text-faint">The PREDICT faucet allows one claim per wallet per hour and limits claims per network address.</p>
+        </Panel>
+      </ol>
+      <section className="grid gap-4" aria-labelledby="try-campaigns">
+        <h2 id="try-campaigns" className="text-xl font-medium">
+          Step 4: open a real devnet campaign
+        </h2>
+        <p className="text-sm text-muted">Commit while a campaign is funding, trade once it is live, or claim after it resolves. A commitment is liquidity, not a bet.</p>
+        {campaigns.isLoading ? (
+          <Loading />
+        ) : campaigns.data?.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {campaigns.data.map((c) => (
+              <CampaignCard key={c.id} network={network} campaign={c} />
+            ))}
+          </div>
+        ) : (
+          <Empty title="No public devnet campaigns yet." action={<LinkButton href={`/${network}/app/new`}>Create a community</LinkButton>} />
+        )}
+      </section>
+    </div>
+  );
+}
