@@ -17,6 +17,7 @@
     "@wallet-standard/base": "1.1.1",
     "bs58": "6.0.0",
     "buffer": "6.0.3",
+    "gsap": "^3.15.1",
     "next": "16.5.0",
     "qrcode": "1.5.4",
     "react": "19.3.1",
@@ -27,11 +28,11 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",
-    "tailwindcss": "4.3.5",
+    "@types/node": "24.19.4",
+    "@types/qrcode": "1.5.6",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@types/qrcode": "1.5.6",
-    "@types/node": "24.19.4",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3"
   }
 }

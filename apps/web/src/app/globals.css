@@ -76,3 +76,67 @@
     scroll-behavior: auto !important;
   }
 }
+
+@layer components {
+  .font-display {
+    font-weight: 400;
+    letter-spacing: -0.005em;
+  }
+  .landing h1,
+  .landing h2 {
+    text-wrap: balance;
+  }
+  .landing h1 {
+    font-size: clamp(2.6rem, 6.4vw, 5.25rem);
+    line-height: 0.98;
+    letter-spacing: -0.012em;
+  }
+  .landing a,
+  .landing button {
+    transition: background-color 180ms, border-color 180ms, color 180ms, transform 180ms;
+  }
+  .glow-lime {
+    background: radial-gradient(60% 55% at 50% 0%, rgb(211 243 108 / 0.16), transparent 70%);
+  }
+  .paper {
+    background: #f1ecdf;
+    color: #171612;
+  }
+}
+
+/* Illustration motion. Disabled for reduced motion by the rule above. */
+@keyframes oc-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes oc-fill {
+  0% { transform: scaleY(0.15); }
+  70%, 100% { transform: scaleY(1); }
+}
+@keyframes oc-drop {
+  0% { transform: translateY(-18px); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateY(34px); opacity: 0; }
+}
+@keyframes oc-draw {
+  from { stroke-dashoffset: var(--len, 400); }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes oc-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.08); opacity: 0.85; }
+}
+@keyframes oc-dash {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes oc-orbit {
+  to { transform: rotate(360deg); }
+}
+.oc-float { animation: oc-float 5s ease-in-out infinite; }
+.oc-fill { transform-box: fill-box; transform-origin: bottom; animation: oc-fill 4.5s ease-out infinite alternate; }
+.oc-drop { animation: oc-drop 2.4s ease-in infinite; }
+.oc-draw { stroke-dasharray: var(--len, 400); animation: oc-draw 3.2s ease-out infinite alternate; }
+.oc-pulse { transform-box: fill-box; transform-origin: center; animation: oc-pulse 2.8s ease-in-out infinite; }
+.oc-dash { stroke-dasharray: 4 8; animation: oc-dash 1.2s linear infinite; }
+.oc-orbit { transform-box: view-box; transform-origin: center; animation: oc-orbit 40s linear infinite; }

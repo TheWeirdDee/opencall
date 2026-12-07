@@ -23,7 +23,7 @@ export default function NotificationsPage() {
         title="Notifications"
         actions={
           <>
-            <Link href={`/${network}/settings#notifications`} className="inline-flex min-h-11 items-center rounded-full px-4 text-sm text-muted hover:text-ink">
+            <Link href={`/${network}/settings#notifications`} className="inline-flex min-h-11 items-center rounded-md px-4 text-sm text-muted hover:text-ink">
               Preferences
             </Link>
             <Button variant="secondary" busy={mark.isPending} disabled={!query.data?.unread} onClick={() => mark.mutate({ all: true })}>

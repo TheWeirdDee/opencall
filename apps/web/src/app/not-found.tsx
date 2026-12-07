@@ -10,7 +10,7 @@ export default function NotFound() {
         <h1 className="font-display text-5xl tracking-tight">This page could not be found.</h1>
         <p className="text-muted">The link may be wrong, or the page may be private to a community&apos;s operators.</p>
         <div>
-          <Link href="/devnet/explore" className="inline-flex min-h-12 items-center rounded-full bg-lime px-6 font-medium text-lime-ink hover:bg-ink">
+          <Link href="/devnet/explore" className="inline-flex min-h-12 items-center rounded-md bg-lime px-6 font-medium text-lime-ink hover:bg-ink">
             Go to Explore
           </Link>
         </div>

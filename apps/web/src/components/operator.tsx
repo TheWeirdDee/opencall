@@ -76,7 +76,7 @@ export function OperatorShell({ slug, children }: { slug: string; children: Reac
                 key={l.href}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={cx("whitespace-nowrap rounded-full px-3 py-2 text-sm", active ? "bg-raised text-ink" : "text-muted hover:text-ink")}
+                className={cx("whitespace-nowrap rounded-md px-3 py-2 text-sm", active ? "bg-raised text-ink" : "text-muted hover:text-ink")}
               >
                 {l.label}
               </Link>
@@ -752,7 +752,7 @@ export function CampaignManager({ slug, id }: { slug: string; id: string }) {
       </PageHeader>
       <ol className="flex flex-wrap gap-2 text-sm" aria-label="Progress">
         {["Edit rules", "Review brief", "Sign and publish"].map((label, i) => (
-          <li key={label} aria-current={step === i + 1 ? "step" : undefined} className={cx("rounded-full border px-3 py-1", step === i + 1 ? "border-lime text-ink" : step > i + 1 ? "border-line text-muted" : "border-line text-faint")}>
+          <li key={label} aria-current={step === i + 1 ? "step" : undefined} className={cx("rounded-md border px-3 py-1", step === i + 1 ? "border-lime text-ink" : step > i + 1 ? "border-line text-muted" : "border-line text-faint")}>
             {i + 1}. {label}
           </li>
         ))}
@@ -1193,7 +1193,7 @@ export function ResolutionDesk({ slug, id }: { slug: string; id: string }) {
             <legend className="mb-2 text-sm text-muted">Outcome</legend>
             <div className="flex gap-2">
               {(["yes", "no"] as const).map((s) => (
-                <label key={s} className={cx("flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4", side === s ? (s === "yes" ? "border-yes text-yes" : "border-no text-no") : "border-line")}>
+                <label key={s} className={cx("flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4", side === s ? (s === "yes" ? "border-yes text-yes" : "border-no text-no") : "border-line")}>
                   <input type="radio" name="side" value={s} checked={side === s} onChange={() => setSide(s)} className="sr-only" />
                   {s.toUpperCase()}
                 </label>
@@ -1271,7 +1271,7 @@ export function AnalyticsView({ slug }: { slug: string }) {
       <PageHeader
         title="Analytics"
         actions={
-          <a className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm hover:bg-raised" href={`/api/v1/${network}/workspaces/${ws.id}/analytics.csv?${params}`} download>
+          <a className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm hover:bg-raised" href={`/api/v1/${network}/workspaces/${ws.id}/analytics.csv?${params}`} download>
             Download CSV
           </a>
         }
@@ -1480,7 +1480,7 @@ function BrandingPanel({ ws }: { ws: WorkspaceDto }) {
               {ws.name.slice(0, 1)}
             </div>
           )}
-          <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line px-4 text-sm hover:bg-raised">
+          <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border border-line px-4 text-sm hover:bg-raised">
             {upload.isPending ? "Uploading…" : "Upload PNG, JPEG or WebP (2 MB max)"}
             <input
               type="file"

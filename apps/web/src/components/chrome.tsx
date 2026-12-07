@@ -5,9 +5,11 @@ import { Mark, Menu } from "./icons";
 export const REPOSITORY = "https://github.com/TheWeirdDee/opencall";
 
 const nav = [
+  { href: "/#how", label: "How it works" },
+  { href: "/#why-solana", label: "Why Solana" },
   { href: "/devnet/explore", label: "Explore" },
-  { href: "/docs/how-it-works", label: "How it works" },
-  { href: "/devnet/evidence", label: "Evidence" },
+  { href: "/docs", label: "Docs" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function Logo() {
@@ -23,20 +25,20 @@ export function MarketingHeader() {
   return (
     <header className="relative z-20 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
       <Logo />
-      <nav aria-label="Main" className="hidden items-center gap-8 text-sm text-muted md:flex">
+      <nav aria-label="Main" className="hidden items-center gap-7 text-sm text-muted lg:flex">
         {nav.map((item) => (
           <Link key={item.href} href={item.href} className="hover:text-ink">
             {item.label}
           </Link>
         ))}
       </nav>
-      <div className="hidden md:block">
-        <Link href="/devnet/app/new" className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-medium text-canvas hover:bg-lime">
+      <div className="hidden lg:block">
+        <Link href="/devnet/app/new" className="inline-flex min-h-11 items-center rounded-md bg-ink px-5 text-sm font-medium text-canvas hover:bg-lime">
           Create a community
         </Link>
       </div>
-      <details className="group md:hidden">
-        <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full border border-line text-ink [&::-webkit-details-marker]:hidden">
+      <details className="group lg:hidden">
+        <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-md border border-line text-ink [&::-webkit-details-marker]:hidden">
           <Menu />
           <span className="sr-only">Menu</span>
         </summary>

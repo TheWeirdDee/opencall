@@ -245,7 +245,7 @@ function ActionCard({ campaign, position }: { campaign: CampaignDto; position: i
     body = (
       <div className="grid gap-3">
         {campaign.isAuthority && state === "trading_ended" && (
-          <Link href={`/${network}/app/${campaign.workspaceSlug}/resolution/${campaign.id}`} className="inline-flex min-h-11 items-center justify-center rounded-full bg-lime px-5 text-sm font-medium text-lime-ink">
+          <Link href={`/${network}/app/${campaign.workspaceSlug}/resolution/${campaign.id}`} className="inline-flex min-h-11 items-center justify-center rounded-md bg-lime px-5 text-sm font-medium text-lime-ink">
             Review resolution
           </Link>
         )}
@@ -336,6 +336,19 @@ function Rules({ campaign }: { campaign: CampaignDto }) {
               </dd>
             </div>
           </dl>
+          <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4 text-sm">
+            <a
+              href={`/api/v1/${network}/campaigns/${campaign.id}/brief`}
+              download={`opencall-${network}-${campaign.id}-brief.json`}
+              className="inline-flex min-h-11 items-center rounded-md border border-line px-4 hover:bg-raised"
+            >
+              Download signed brief
+            </a>
+            {campaign.briefHash && <span className="break-all font-mono text-xs text-faint">SHA-256 {campaign.briefHash}</span>}
+            <a href="/docs/verify" className="text-muted underline hover:text-ink">
+              How to verify
+            </a>
+          </div>
         </Panel>
       ) : (
         <Notice>No signed brief is published for this campaign.</Notice>
@@ -527,10 +540,10 @@ function Share({ campaign, slug }: { campaign: CampaignDto; slug: string }) {
         <p className="text-xs text-faint">This link stays the same from funding through settlement.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <a className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm hover:bg-raised" href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer">
+        <a className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm hover:bg-raised" href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`} target="_blank" rel="noopener noreferrer">
           Share on X
         </a>
-        <a className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm hover:bg-raised" href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
+        <a className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm hover:bg-raised" href={`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
           Share on Telegram
         </a>
       </div>

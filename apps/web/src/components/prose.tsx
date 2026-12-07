@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 /** Long-form page body with consistent heading and paragraph rhythm. */
 export function Prose({ title, lead, updated, children }: { title: string; lead?: ReactNode; updated?: string; children: ReactNode }) {
   return (
-    <article className="grid gap-8">
+    <article className="mx-auto grid w-full max-w-3xl gap-8">
       <header className="grid gap-4 border-b border-line pb-8">
         <h1 className="font-display text-5xl leading-tight tracking-tight">{title}</h1>
         {lead && <p className="text-lg text-muted">{lead}</p>}

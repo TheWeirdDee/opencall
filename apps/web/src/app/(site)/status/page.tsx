@@ -32,7 +32,7 @@ export default async function StatusPage() {
   const results = await Promise.all(networks.map((n) => serverGet<Status>(n, "/status", 0)));
   const checkedAt = new Date().toISOString().replace("T", " ").slice(0, 19);
   return (
-    <div className="grid gap-8">
+    <div className="mx-auto grid w-full max-w-3xl gap-8">
       <header className="grid gap-3 border-b border-line pb-8">
         <h1 className="font-display text-5xl tracking-tight">Status</h1>
         <p className="text-muted">Live checks made when this page loaded, at {checkedAt} UTC. No history or uptime figures are claimed.</p>

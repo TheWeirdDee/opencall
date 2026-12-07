@@ -10,10 +10,10 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
       <h1 className="font-display text-4xl tracking-tight">We could not load this page.</h1>
       <p className="text-muted">Your funds are not affected. Nothing was signed.{error.digest ? ` Reference: ${error.digest}.` : ""}</p>
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={reset} className="inline-flex min-h-11 items-center rounded-full bg-lime px-5 font-medium text-lime-ink hover:bg-ink">
+        <button type="button" onClick={reset} className="inline-flex min-h-11 items-center rounded-md bg-lime px-5 font-medium text-lime-ink hover:bg-ink">
           Try again
         </button>
-        <Link href={`/${network}/explore`} className="inline-flex min-h-11 items-center rounded-full border border-line-strong px-5 hover:bg-raised">
+        <Link href={`/${network}/explore`} className="inline-flex min-h-11 items-center rounded-md border border-line-strong px-5 hover:bg-raised">
           Go to Explore
         </Link>
       </div>

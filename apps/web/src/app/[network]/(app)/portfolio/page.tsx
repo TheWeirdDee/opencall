@@ -45,7 +45,7 @@ export default function PortfolioPage() {
       <PageHeader
         title="Portfolio"
         actions={
-          <a className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm hover:bg-raised" href={`/api/v1/${network}/portfolio.csv`} download>
+          <a className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm hover:bg-raised" href={`/api/v1/${network}/portfolio.csv`} download>
             {COPY.export}
           </a>
         }

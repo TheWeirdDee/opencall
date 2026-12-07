@@ -50,26 +50,26 @@ export function AppHeader() {
               key={link.href}
               href={link.href}
               aria-current={pathname.startsWith(link.href) ? "page" : undefined}
-              className={cx("rounded-full px-3 py-2", pathname.startsWith(link.href) ? "bg-raised text-ink" : "text-muted hover:text-ink")}
+              className={cx("rounded-md px-3 py-2", pathname.startsWith(link.href) ? "bg-raised text-ink" : "text-muted hover:text-ink")}
             >
               {link.label}
             </Link>
           ))}
           {operatorOf && (
-            <Link href={`/${network}/app/${operatorOf.slug}`} className="rounded-full px-3 py-2 text-muted hover:text-ink">
+            <Link href={`/${network}/app/${operatorOf.slug}`} className="rounded-md px-3 py-2 text-muted hover:text-ink">
               Operator
             </Link>
           )}
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {me && (
-            <Link href={`/${network}/notifications`} className="relative grid min-h-11 min-w-11 place-items-center rounded-full text-muted hover:bg-raised hover:text-ink" aria-label={`Notifications${unread.data?.unread ? `, ${unread.data.unread} unread` : ""}`}>
+            <Link href={`/${network}/notifications`} className="relative grid min-h-11 min-w-11 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink" aria-label={`Notifications${unread.data?.unread ? `, ${unread.data.unread} unread` : ""}`}>
               <Bell width={18} height={18} />
               {!!unread.data?.unread && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-lime" aria-hidden />}
             </Link>
           )}
           <WalletButton />
-          <button type="button" className="grid min-h-11 min-w-11 place-items-center rounded-full border border-line lg:hidden" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="mobile-nav">
+          <button type="button" className="grid min-h-11 min-w-11 place-items-center rounded-md border border-line lg:hidden" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="mobile-nav">
             <Menu />
             <span className="sr-only">Menu</span>
           </button>
@@ -106,7 +106,7 @@ export function WalletButton() {
     );
   }
   return (
-    <Link href={`/${useWallet().network}/settings`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm text-ink hover:bg-raised" title={wallet.address}>
+    <Link href={`/${useWallet().network}/settings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm text-ink hover:bg-raised" title={wallet.address}>
       <span className="h-2 w-2 rounded-full bg-lime" aria-hidden />
       <span className="font-mono">{short(wallet.address)}</span>
       <span className="sr-only">connected. Open settings</span>

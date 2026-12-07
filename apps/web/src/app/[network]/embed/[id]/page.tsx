@@ -40,7 +40,7 @@ export default async function Embed({ params }: { params: Promise<{ network: Net
           </p>
           <p className="text-xs text-faint">Verified on Solana {relative(campaign.lastVerifiedAt)}</p>
         </div>
-        <Link href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-full bg-lime px-4 font-medium text-lime-ink">
+        <Link href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-md bg-lime px-4 font-medium text-lime-ink">
           Open campaign
         </Link>
       </div>

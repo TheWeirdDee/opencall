@@ -27,7 +27,7 @@ const variants: Record<Variant, string> = {
   danger: "border border-danger/60 text-danger hover:bg-danger/10 disabled:opacity-50",
 };
 const buttonBase =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors disabled:cursor-not-allowed";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-medium transition-colors disabled:cursor-not-allowed";
 
 export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; busy?: boolean }>(
   function Button({ variant = "primary", busy, className, children, disabled, ...props }, ref) {
@@ -276,7 +276,7 @@ export function Progress({ value, max, label }: { value: bigint; max: bigint; la
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void; label: string }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-full border border-line p-1">
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto rounded-md border border-line p-1">
       {tabs.map((tab, i) => (
         <button
           key={tab.id}
@@ -295,7 +295,7 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
             refs.current[next]?.focus();
           }}
           className={cx(
-            "min-h-9 shrink-0 rounded-full px-4 text-sm transition-colors",
+            "min-h-9 shrink-0 rounded-md px-4 text-sm transition-colors",
             value === tab.id ? "bg-ink text-canvas" : "text-muted hover:text-ink",
           )}
         >
@@ -328,7 +328,7 @@ export function Dialog({ open, onClose, title, children }: { open: boolean; onCl
           <h2 id={titleId} className="text-lg font-medium">
             {title}
           </h2>
-          <button type="button" onClick={onClose} className="rounded-full px-2 text-muted hover:text-ink" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-md px-2 text-muted hover:text-ink" aria-label="Close">
             ×
           </button>
         </div>

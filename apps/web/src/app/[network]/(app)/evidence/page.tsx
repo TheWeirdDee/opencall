@@ -35,7 +35,7 @@ export default function EvidencePage() {
       <PageHeader
         title="Public evidence"
         actions={
-          <a className="inline-flex min-h-11 items-center rounded-full border border-line px-4 text-sm hover:bg-raised" href={`/api/v1/${network}/evidence.csv?${csvParams}`} download>
+          <a className="inline-flex min-h-11 items-center rounded-md border border-line px-4 text-sm hover:bg-raised" href={`/api/v1/${network}/evidence.csv?${csvParams}`} download>
             Download evidence CSV
           </a>
         }
