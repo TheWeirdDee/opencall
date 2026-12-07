@@ -1,0 +1,21 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "workers/*"
+allowBuilds:
+  esbuild: true
+  sharp: true
+  bigint-buffer: false
+  bufferutil: false
+  utf-8-validate: false
+  unrs-resolver: true
+  "@embedded-postgres/windows-x64": true
+  "@embedded-postgres/linux-x64": true
+  "@embedded-postgres/darwin-arm64": true
+  "@embedded-postgres/darwin-x64": true
+minimumReleaseAgeExclude:
+  - '@tanstack/query-core@5.108.6'
+  - '@tanstack/react-query@5.108.6'
+# one web3.js copy: PublicKey instanceof breaks otherwise
+overrides:
+  "@solana/web3.js": "1.98.4"

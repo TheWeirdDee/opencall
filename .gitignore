@@ -1,0 +1,34 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets and local state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*keypair*.json
+wallets/
+.data/
+.vercel/
+
+# logs
+*.log
+
+# private planning material never belongs here
+*PRD*.md
+LEDGER.md
+private/
+
+# media
+*.mp4
+*.mov
+*.webm
+*.mkv

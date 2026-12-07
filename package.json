@@ -1,0 +1,53 @@
+{
+  "name": "opencall",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "packageManager": "pnpm@11.5.0",
+  "engines": {
+    "node": ">=22.12 <25"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --stream run dev",
+    "build": "pnpm -r run build",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit && pnpm --filter @opencall/web typecheck",
+    "test:unit": "vitest run --project unit",
+    "test:db": "vitest run --project db",
+    "test:security": "vitest run --project security && node scripts/scan-secrets.mjs",
+    "test:devnet": "vitest run --project devnet",
+    "test:e2e": "playwright test",
+    "infra:up": "tsx scripts/infra-up.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:generate": "pnpm --filter @opencall/db generate"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "9.39.5",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "embedded-postgres": "17.12.0-beta.19",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "fast-check": "4.11.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "3.2.7"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "1.0.1",
+    "@opencall/core": "workspace:*",
+    "@opencall/db": "workspace:*",
+    "@opencall/pm-amm": "workspace:*",
+    "@opencall/shared": "workspace:*",
+    "@pm-amm/sdk": "0.2.0",
+    "@solana/spl-token": "0.4.14",
+    "@solana/web3.js": "1.98.4",
+    "bs58": "6.0.0",
+    "drizzle-orm": "0.45.4",
+    "pg": "8.23.1",
+    "tweetnacl": "1.0.3"
+  }
+}
