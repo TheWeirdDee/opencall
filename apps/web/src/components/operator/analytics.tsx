@@ -23,7 +23,8 @@ interface Analytics {
 
 /** A fee total is a lower bound when some trades' fees could not be decoded. */
 const feeValue = (raw: string | null, complete: boolean) => (raw === null ? "Unknown" : complete ? formatUnits(raw) : `At least ${formatUnits(raw)}`);
-const feeHint = (unknown: number) => (unknown ? `${unknown} trade${unknown === 1 ? "" : "s"} with an unknown fee are not included.` : undefined);
+const feeHint = (unknown: number) =>
+  unknown ? (unknown === 1 ? "1 trade with an unknown fee is not included." : `${unknown} trades with an unknown fee are not included.`) : undefined;
 const ratio = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}% (${n} of ${d})` : "No data yet");
 
 export function AnalyticsView({ slug }: { slug: string }) {
@@ -159,5 +160,3 @@ export function AnalyticsView({ slug }: { slug: string }) {
     </div>
   );
 }
-
-/* --------------------------------------------------------------- settings */

@@ -69,10 +69,10 @@ OpenCall does not deploy its own on-chain program.
 
 | Suite | Command | Count | Covers |
 |---|---|---:|---|
-| Unit | `pnpm test:unit` | 41 | Units and rounding, brief canonicalisation, lifecycle rules (property-based), quote math, transaction verification, SSRF checks, decoding of real devnet transactions |
+| Unit | `pnpm test:unit` | 41 | Units and rounding, brief canonicalization, lifecycle rules (property-based), quote math, transaction verification, SSRF checks, decoding of recorded devnet transactions |
 | Database | `pnpm test:db` | 34 | Auth, communities, requests, briefs, pagination, analytics, operation reconciliation, keeper job leases, webhook retry and dead-letter |
 | Security | `pnpm test:security` | 30 + secret scan | CSRF and origin, cross-network sessions, tenant isolation, roles, invitations, uploads, CSV injection, starter-kit abuse limits per visitor address |
-| Browser | `pnpm test:e2e` | 6 per viewport | Public routes, test-wallet sign-in, error states, axe accessibility checks (desktop and mobile) |
+| Browser | `pnpm test:e2e` | 7 per viewport | Public routes, test-wallet sign-in, error states, axe accessibility checks (desktop and mobile); one skips when no campaign exists |
 | Devnet | `pnpm test:devnet` | full lifecycle | Real transactions on devnet; see above |
 
 CI runs lint, typecheck, unit, database, security, the production build and the browser suite on every push.

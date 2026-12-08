@@ -1,5 +1,6 @@
 // A campaign is published only after the created vault is shown to match the signed brief.
 import { and, desc, eq } from "drizzle-orm";
+import bs58 from "bs58";
 import { schema } from "@opencall/db";
 import {
   MEMO_PROGRAM_ID,
@@ -15,8 +16,13 @@ import { syncCampaign } from "./campaigns";
 
 export function memoInTransaction(tx: ParsedTransactionWithMeta, expected: string): boolean {
   return tx.transaction.message.instructions.some((ix) => {
-    const parsed = ix as { programId: { toBase58(): string }; parsed?: unknown };
-    return parsed.programId.toBase58() === MEMO_PROGRAM_ID && parsed.parsed === expected;
+    const instruction = ix as { programId: { toBase58(): string }; parsed?: unknown; data?: string };
+    if (instruction.programId.toBase58() !== MEMO_PROGRAM_ID) return false;
+    // RPCs that parse the legacy Memo program expose the string directly; others leave the raw
+    // bytes in `data`. Decode either form instead of trusting that the RPC will parse it.
+    if (typeof instruction.parsed === "string") return instruction.parsed === expected;
+    if (instruction.data) return Buffer.from(bs58.decode(instruction.data)).toString("utf8") === expected;
+    return false;
   });
 }
 

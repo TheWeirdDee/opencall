@@ -220,6 +220,13 @@ export function tradingRoutes(app: FastifyInstance, ctx: AppContext) {
       )
       .orderBy(desc(schema.txOperations.createdAt))
       .limit(100);
+    // Reconcile anything still open so the Activity page self-heals even if the worker is down.
+    const open = rows.filter((r) => ["signed", "broadcast", "broadcast_unknown", "confirmed"].includes(r.status));
+    await Promise.all(open.map(async (r) => {
+      const settled = await reconcileOperation(ctx.core, r).catch(() => r);
+      const index = rows.findIndex((x) => x.id === settled.id);
+      if (index >= 0) rows[index] = settled;
+    }));
     // A prepared proposal that was never signed is not activity.
     return ok(req, rows.filter((r) => r.status !== "prepared").map(operationDto));
   });

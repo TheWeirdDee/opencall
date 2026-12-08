@@ -10,11 +10,13 @@ Local campaign IDs: funded `faaf15bd-3989-4ce3-a01b-8d105e2bd194`, refunded `3fc
 
 ## On the public deployment
 
-The public app at https://opencall-app.vercel.app was populated the same day by the same script, run against the production API (release `c41b05a`). That run covered request, signed brief, vault creation, two commits, keeper launch, two LP claims, three swaps (`usdcToYes`, `usdcToNo`, `noToUsdc`), authority resolution, residual and winnings claims, and an underfunded refund. Its campaigns are in the [OpenCall Demo community](https://opencall-app.vercel.app/devnet/c/opencall-demo), labelled QA, and every decoded transaction is on the [evidence page](https://opencall-app.vercel.app/devnet/evidence). The remaining actions (three more swap directions, LP deposit and withdrawal, pair redemption, a transferred holding) were verified in the local run below.
+The public app at https://opencall-app.vercel.app was populated the same day using the OpenCall devnet client against the production API (release `c41b05a`). That run covered request, signed brief, vault creation, two commits, keeper launch, two LP claims, three swaps (`usdcToYes`, `usdcToNo`, `noToUsdc`), authority resolution, residual and winnings claims, and an underfunded refund. Its campaigns are in the [OpenCall Demo community](https://opencall-app.vercel.app/devnet/c/opencall-demo), labelled QA, and every decoded transaction is on the [evidence page](https://opencall-app.vercel.app/devnet/evidence). The remaining actions (three more swap directions, LP deposit and withdrawal, pair redemption, a transferred holding) were verified in the local run below.
 
 The public deployment's [showcase community](https://opencall-app.vercel.app/devnet/c/showcase) is run by the OpenCall team so visitors can trade and commit. It is labelled as team-run and reported separately from community activity.
 
-## On-chain receipts
+## On-chain receipts (local run)
+
+The table below records the local run's transactions (all six swap directions, liquidity deposit and withdrawal, pair redemption, and the full claim and refund set). The public deployment's three-swap subset is on the [evidence page](https://opencall-app.vercel.app/devnet/evidence).
 
 | Action | Confirmed devnet transaction |
 |---|---|
@@ -70,4 +72,4 @@ Amounts below are raw token units with six decimals. Outputs differed slightly f
 
 ## Reproduce
 
-Follow the isolated-wallet instructions in [README.md](../README.md#actual-devnet-lifecycle) and run `pnpm test:devnet`. Exact output amounts will vary with pool state and chain time. Private keys, local database files and full local logs are ignored and are not included here.
+Follow the isolated-wallet instructions in [README.md](../README.md#devnet-lifecycle-and-showcase) and run `pnpm test:devnet`. Exact output amounts will vary with pool state and chain time. Private keys, local database files and full local logs are ignored and are not included here.

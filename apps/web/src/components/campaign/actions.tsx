@@ -250,7 +250,7 @@ export function ClaimLp({ campaign, position }: { campaign: CampaignDto; positio
   const commit = position?.commit;
   if (!commit || commit.claimed || !campaign.decision.actions.claimCommitter.allowed) return null;
   return (
-    <ActionRow title="Your commitment is ready to become a liquidity position." body={`Committed ${amount(BigInt(commit.yesRaw) + BigInt(commit.noRaw), unit)}. Claiming creates your LP position. It does not give you YES or NO tokens.`}>
+    <ActionRow title="Your commitment is ready to become a liquidity position." body={`Committed ${amount(BigInt(commit.yesRaw) + BigInt(commit.noRaw), unit)}. Claiming creates your LP position, which releases YES and NO tokens as the pool winds down and can lose value.`}>
       <Button busy={op.busy} onClick={() => op.run({ action: "CLAIM_COMMITTER", campaignId: campaign.id })}>
         Claim liquidity position
       </Button>

@@ -129,7 +129,7 @@ export function WalletButton() {
     <Link href={`/${useWallet().network}/settings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink hover:bg-raised sm:px-4" title={`${wallet.name}: ${wallet.address}`}>
       <span className="h-2 w-2 rounded-full bg-lime" aria-hidden />
       <span className="font-mono">{short(wallet.address)}</span>
-      <span className="sr-only">connected. Open settings</span>
+      <span className="sr-only">Connected. Open settings</span>
     </Link>
   );
 }

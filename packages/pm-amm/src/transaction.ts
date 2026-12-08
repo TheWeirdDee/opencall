@@ -34,7 +34,8 @@ const sameInstruction = (a: TransactionInstruction, b: TransactionInstruction) =
   a.programId.equals(b.programId) &&
   a.data.equals(b.data) &&
   a.keys.length === b.keys.length &&
-  // Writability is a property of the compiled message, so compare account order and signers.
+  // Both sides are rebuilt from the same serialized bytes, so writability matches by construction;
+  // only account order and signer flags need an explicit comparison.
   a.keys.every((k, i) => k.pubkey.equals(b.keys[i].pubkey) && k.isSigner === b.keys[i].isSigner);
 
 const isBudget = (ix: TransactionInstruction) => ix.programId.equals(ComputeBudgetProgram.programId);

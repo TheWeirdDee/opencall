@@ -528,5 +528,3 @@ export function CommissionPicker({ slug }: { slug: string }) {
     </div>
   );
 }
-
-/* ------------------------------------------------------------- resolution */

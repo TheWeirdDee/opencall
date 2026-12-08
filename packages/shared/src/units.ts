@@ -1,6 +1,5 @@
 // Exact integer handling for token amounts. No floating point for balances or inputs.
 export const U64_MAX = (1n << 64n) - 1n;
-export const U128_MAX = (1n << 128n) - 1n;
 
 export const AMOUNT_ERROR = "Enter a positive amount with at most six decimal places.";
 
@@ -26,14 +25,6 @@ export function formatUnits(raw: bigint | string, decimals = 6): string {
   const whole = (value / base).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const fraction = (value % base).toString().padStart(decimals, "0").replace(/0+$/, "");
   return `${sign}${whole}${fraction ? `.${fraction}` : ""}`;
-}
-
-/** A raw u64 string as accepted at API boundaries. */
-export function parseRawAmount(input: string): bigint {
-  if (!/^\d{1,20}$/.test(input)) throw new Error(AMOUNT_ERROR);
-  const raw = BigInt(input);
-  if (raw <= 0n || raw > U64_MAX) throw new Error(AMOUNT_ERROR);
-  return raw;
 }
 
 /**

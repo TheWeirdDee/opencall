@@ -2,7 +2,8 @@
 // The server never signs for a user, and never asks for a second signature while the first
 // could still land.
 import { and, desc, eq, inArray, or } from "drizzle-orm";
-import { PublicKey, SendTransactionError, VersionedTransaction, type ParsedTransactionWithMeta } from "@solana/web3.js";
+import { PublicKey, SendTransactionError, Transaction, VersionedTransaction, type ParsedTransactionWithMeta } from "@solana/web3.js";
+import bs58 from "bs58";
 import { schema } from "@opencall/db";
 import {
   buildAction,
@@ -159,7 +160,9 @@ async function buildParams(
     const clock = await protocol.readClock();
     const planned = Math.floor(Date.parse(signedBrief.plannedTradingEnd) / 1000);
     const projected = clock.unixTimestamp + signedBrief.commitDurationSecs + signedBrief.marketDurationSecs;
-    if (Math.abs(projected - planned) > signedBrief.timingToleranceSecs - 30) {
+    // Reserve 30s inside the tolerance for the time between signing and the chain clock advancing;
+    // never let the reserved margin drive the threshold negative.
+    if (Math.abs(projected - planned) > Math.max(signedBrief.timingToleranceSecs - 30, 0)) {
       throw invalidState(
         "The signed schedule is too old to create the vault within tolerance. Review the brief and sign it again.",
         "brief_expired",
@@ -640,6 +643,13 @@ export async function reconcileOpenOperations(core: Core, network: Network): Pro
  */
 export async function attachOperation(core: Core, row: OperationRow, signature: string): Promise<OperationRow> {
   if (row.status !== "prepared") return reconcileOperation(core, row);
+  // A self-sending wallet returns only a signature, not the signed bytes. Verify the signature
+  // really signs the prepared message (same fee payer and instructions) before trusting it.
+  const prepared = Transaction.from(Buffer.from(row.preparedTx, "base64"));
+  prepared.addSignature(new PublicKey(row.actor), Buffer.from(bs58.decode(signature)));
+  if (!prepared.verifySignatures()) {
+    throw invalidState("The signature does not match the prepared transaction.", "signature_mismatch");
+  }
   const [claimed] = await core.db
     .update(schema.txOperations)
     .set({ status: "broadcast", signature, updatedAt: new Date() })

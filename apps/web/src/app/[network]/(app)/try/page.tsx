@@ -79,7 +79,7 @@ export default function TryPage() {
               </p>
               {wallet.kind !== "burner" && (
                 <p className="text-xs text-faint">
-                  This is your Solana address. Multi-chain wallets such as MetaMask open on a separate Ethereum account: switch to the Solana account on devnet to see these funds. Your test {unit} balance is also shown in Step 3.
+                  This is your Solana address. If your wallet manages multiple chains, make sure the Solana account is selected and set to devnet to see these funds. Your test {unit} balance is also shown in Step 3.
                 </p>
               )}
             </>
@@ -112,7 +112,7 @@ export default function TryPage() {
           <h2 className="text-lg font-medium">Get test funds</h2>
           {balances.data && (
             <p className="text-sm text-muted">
-              {COPY.demoBalance(formatUnits(balances.data.collateralRaw), unit)} SOL for fees: {formatUnits(balances.data.solLamports, 9)}.
+              Test balance: {formatUnits(balances.data.collateralRaw)} {unit}. Test tokens have no monetary value. You also have {formatUnits(balances.data.solLamports, 9)} SOL for fees.
             </p>
           )}
           {starterKit ? (

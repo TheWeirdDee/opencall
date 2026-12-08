@@ -59,14 +59,6 @@ interface Stats {
 
 export const revalidate = 60;
 
-const EXPLORER = (signature: string) => `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
-// Example devnet transactions for independent inspection.
-const PROOF = {
-  create: "77zk1F3apD1r2QjGExmzs8SAkxhfuNnCcBuBRQZGp7drsdPNRY8qMAD5fjC5c8TBa3fHLrYvG4g7hebiNo1mn6x",
-  launch: "5ZgkGoS3ZRvc5t3A3BZNpDxANSiP3ev9ZP9ScLAMdEz3wbS3K72dC832yDvK3PbzzKXxDRtrs2RXNV72ctRF56CW",
-  resolve: "2gsY9QociHg11hoBbeNnhCYTMFdmoccJcqTex4Dcw1fqTpspCWdmdcFTbkVUmQUmto5NPcxrjJNKCWdbsaNvqbTo",
-};
-
 function Cta({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: "primary" | "secondary" | "light" }) {
   const styles = {
     primary: "bg-lime text-lime-ink hover:bg-ink",
@@ -350,19 +342,11 @@ export default async function Landing() {
               ))}
             </ul>
             <p className="text-center text-sm text-[#4a473f]">
-              Inspect example devnet transactions:{" "}
-              <a className={proofLink} href={EXPLORER(PROOF.create)} target="_blank" rel="noopener noreferrer">
-                vault created
+              Inspect the full lifecycle — vault created, market launched by a keeper, outcome resolved — on the{" "}
+              <a className={proofLink} href="/devnet/evidence">
+                public evidence page
               </a>
-              ,{" "}
-              <a className={proofLink} href={EXPLORER(PROOF.launch)} target="_blank" rel="noopener noreferrer">
-                market launched by a keeper
-              </a>
-              ,{" "}
-              <a className={proofLink} href={EXPLORER(PROOF.resolve)} target="_blank" rel="noopener noreferrer">
-                outcome resolved
-              </a>
-              .
+              , with Solana Explorer links for every transaction.
             </p>
           </div>
         </section>

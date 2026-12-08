@@ -26,7 +26,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "How can I check a campaign's rules were not changed?",
-    a: "Every campaign page offers the signed brief for download. Hash it with SHA-256 after RFC 8785 canonicalisation, check the authority's Ed25519 signature, and compare the hash with the memo in the vault creation transaction on a Solana explorer.",
+    a: "Every campaign page offers the signed brief for download. Hash it with SHA-256 after RFC 8785 canonical JSON, check the authority's Ed25519 signature, and compare the hash with the memo in the vault creation transaction on a Solana explorer.",
   },
   {
     q: "Why only devnet?",

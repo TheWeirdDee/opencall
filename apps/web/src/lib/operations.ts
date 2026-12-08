@@ -78,6 +78,7 @@ export function useOperation() {
         await new Promise((r) => setTimeout(r, 2500));
         current = await get<OperationDto>(network, `/operations/${current.id}`).catch(() => current);
       }
+      const stillChecking = ["signed", "broadcast", "broadcast_unknown"].includes(current.status);
       const phase: Phase =
         current.status === "finalized"
           ? "finalized"
@@ -86,7 +87,15 @@ export function useOperation() {
             : TERMINAL_FAIL.includes(current.status)
               ? "failed"
               : "pending";
-      setState((s) => ({ ...s, phase, operation: current, message: messageFor(current) }));
+      setState((s) => ({
+        ...s,
+        phase,
+        operation: current,
+        // Stop blocking the button once the live poll ends; the Activity page keeps reconciling.
+        message: stillChecking
+          ? "Still confirming. Track the transaction in Activity, or try the action again to check."
+          : messageFor(current),
+      }));
       await queryClient.invalidateQueries();
       return current;
     },
@@ -149,5 +158,5 @@ export function useOperation() {
   );
 
   const reset = useCallback(() => setState({ phase: "idle", message: null, operation: null, prepared: null }), []);
-  return { ...state, run, reset, busy: !["idle", "confirmed", "finalized", "failed"].includes(state.phase) };
+  return { ...state, run, reset, busy: !["idle", "confirmed", "finalized", "failed", "pending"].includes(state.phase) };
 }

@@ -113,7 +113,7 @@ async function settlePrevious(core: Core, job: JobRow, network: Network): Promis
       await mark("failed", JSON.stringify(status.err));
       continue;
     }
-    if (status && status.confirmationStatus !== "processed") {
+    if (status && (status.confirmationStatus === "confirmed" || status.confirmationStatus === "finalized")) {
       const { campaign, chain } = await syncCampaign(core, job.campaignId!);
       if (!chain?.vault.launched) return { state: "submitted", detail: "confirmed, waiting for linked market" };
       const tx = await protocol.call((c) =>
@@ -128,7 +128,10 @@ async function settlePrevious(core: Core, job: JobRow, network: Network): Promis
       return { state: "done", detail: "launched", signature: attempt.signature };
     }
     const height = await protocol.call((c) => c.getBlockHeight("finalized"));
-    if (!status && attempt.expiryHeight && height > attempt.expiryHeight) {
+    // A signature that stays "processed" (landed but not confirmed) past its blockhash window is
+    // as good as dead: expire it so a new attempt with a fresh blockhash can be built.
+    const unconfirmed = !status || status.confirmationStatus === "processed";
+    if (unconfirmed && attempt.expiryHeight && height > attempt.expiryHeight) {
       await mark("expired");
       continue;
     }

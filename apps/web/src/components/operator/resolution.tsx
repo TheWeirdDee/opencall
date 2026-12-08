@@ -264,5 +264,3 @@ export function ResolutionDesk({ slug, id }: { slug: string; id: string }) {
     </div>
   );
 }
-
-/* -------------------------------------------------------------- analytics */

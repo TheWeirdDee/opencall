@@ -68,5 +68,3 @@ export function OperatorShell({ slug, children }: { slug: string; children: Reac
 export function useOperatorWorkspace(slug: string): WorkspaceDto | undefined {
   return useWorkspace(slug).data;
 }
-
-/* ------------------------------------------------------------ new community */

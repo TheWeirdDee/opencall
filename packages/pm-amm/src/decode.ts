@@ -159,7 +159,7 @@ export function decodeEvents(protocol: Protocol, tx: ParsedTransactionWithMeta):
         event.collateralRaw = event.outputRaw;
         break;
       case "resolve":
-        event.detail = enumKey(data.winningSide ?? data.side);
+        event.detail = enumKey(data.winningSide);
         break;
       case "swap": {
         const direction = enumKey(data.direction)!;

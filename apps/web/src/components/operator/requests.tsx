@@ -242,5 +242,3 @@ export function RequestReview({ slug, id }: { slug: string; id: string }) {
     </div>
   );
 }
-
-/* -------------------------------------------------------------- campaigns */
