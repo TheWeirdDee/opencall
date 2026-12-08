@@ -73,9 +73,16 @@ export default function TryPage() {
           <p className="text-xs text-faint">Step 1</p>
           <h2 className="text-lg font-medium">Choose a wallet</h2>
           {wallet ? (
-            <p className="text-sm text-muted">
-              Connected: <Address network={network} address={wallet.address} /> {wallet.kind === "burner" ? "(test wallet in this browser)" : ""}
-            </p>
+            <>
+              <p className="text-sm text-muted">
+                Connected: <Address network={network} address={wallet.address} /> {wallet.kind === "burner" ? "(test wallet in this browser)" : ""}
+              </p>
+              {wallet.kind !== "burner" && (
+                <p className="text-xs text-faint">
+                  This is your Solana address. Multi-chain wallets such as MetaMask open on a separate Ethereum account: switch to the Solana account on devnet to see these funds. Your test {unit} balance is also shown in Step 3.
+                </p>
+              )}
+            </>
           ) : burnerExists() ? (
             <Button onClick={() => connect("burner")}>Use my test wallet</Button>
           ) : (
