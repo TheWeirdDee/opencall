@@ -5,7 +5,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { AppError, type Core } from "@opencall/core";
 import type { ApiConfig } from "./config";
-import type { AppContext } from "./http";
+import { clientIp, type AppContext } from "./http";
 import { openApiDocument } from "./openapi";
 import { createStore } from "./storage";
 import { authRoutes } from "./routes/auth";
@@ -34,8 +34,10 @@ export async function buildApp(core: Core, config: ApiConfig): Promise<FastifyIn
   await app.register(helmet, { contentSecurityPolicy: { directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } } });
   await app.register(cookie);
   await app.register(rateLimit, {
-    max: 300,
+    // The web server caches its reads, so its shared allowance only needs headroom for page bursts.
+    max: (_req, key) => (key === "web-server" ? 3000 : 300),
     timeWindow: "1 minute",
+    keyGenerator: (req) => clientIp(config, req),
     errorResponseBuilder: (_req, context) =>
       new AppError(429, "rate_limited", `Too many requests. Try again in ${context.after}.`, undefined, true),
   });

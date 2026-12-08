@@ -12,7 +12,16 @@ export const apiEnvSchema = baseEnvSchema.extend({
   API_HOST: z.string().default("0.0.0.0"),
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   OPS_WALLET_ALLOWLIST: z.string().default(""),
+  // Railway's edge rewrites X-Forwarded-For to "client, edge" and connects from a private address,
+  // so two hops are trusted there.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  // Shared with the web app. Its /api/v1 proxy forwards each visitor's address under this secret;
+  // without it every browser request would appear to come from the web host.
+  WEB_PROXY_SECRET: z
+    .string()
+    .optional()
+    .transform((v) => (v && v.trim() ? v.trim() : undefined))
+    .refine((v) => v === undefined || v.length >= 32, "WEB_PROXY_SECRET must be at least 32 characters"),
   STORAGE_ENDPOINT: optional,
   STORAGE_BUCKET: optional,
   STORAGE_ACCESS_KEY: optional,

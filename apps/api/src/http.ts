@@ -1,4 +1,6 @@
 // Request helpers: response envelope, session, CSRF/origin checks and role authorization.
+import { timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, getTableName, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
@@ -25,6 +27,31 @@ export interface Session {
 }
 
 export const cookieName = (network: Network) => `oc_session_${network}`;
+
+export const PROXY_SECRET_HEADER = "x-opencall-proxy-secret";
+export const CLIENT_IP_HEADER = "x-opencall-client-ip";
+
+/** True when the request carries the web app's proxy secret. */
+export function fromWebProxy(config: ApiConfig, req: FastifyRequest): boolean {
+  const expected = config.env.WEB_PROXY_SECRET;
+  const given = req.headers[PROXY_SECRET_HEADER];
+  if (!expected || typeof given !== "string") return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/**
+ * The visitor's address. Browser requests reach the API through the web app's proxy, so the
+ * address the API sees is the web host's; the proxy reports the visitor's under a shared secret.
+ * The web app's own server-side reads carry the secret without an address and are keyed apart.
+ */
+export function clientIp(config: ApiConfig, req: FastifyRequest): string {
+  if (!fromWebProxy(config, req)) return req.ip;
+  const forwarded = req.headers[CLIENT_IP_HEADER];
+  if (typeof forwarded === "string" && isIP(forwarded.trim())) return forwarded.trim();
+  return "web-server";
+}
 
 export function networkOf(req: FastifyRequest): Network {
   const network = (req.params as { network?: string }).network;

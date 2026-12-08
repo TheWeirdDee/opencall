@@ -9,7 +9,7 @@ import { createAssociatedTokenAccountIdempotentInstruction, createMintToInstruct
 import { AppError, invalidState, keypairFromSecret, sha256 } from "@opencall/core";
 import { schema } from "@opencall/db";
 import type { StarterKitDto } from "@opencall/shared";
-import { networkOf, ok, requireSession, type AppContext } from "../http";
+import { clientIp, networkOf, ok, requireSession, type AppContext } from "../http";
 
 const DAY_MS = 86_400_000;
 /** A pending claim older than this is treated as abandoned and may be retried. */
@@ -32,7 +32,7 @@ export function faucetRoutes(app: FastifyInstance, ctx: AppContext) {
     if (!faucet) throw new AppError(503, "starter_kit_unavailable", "Starter kits are not enabled on this deployment.");
     const session = await requireSession(ctx, req);
     const wallet = session.wallet;
-    const ipHash = sha256(`${env.SESSION_SECRET}:${req.ip}`);
+    const ipHash = sha256(`${env.SESSION_SECRET}:${clientIp(ctx.config, req)}`);
     const since = new Date(Date.now() - DAY_MS);
     const done = (row: typeof schema.starterKits.$inferSelect, status: StarterKitDto["status"]): StarterKitDto => ({
       status,

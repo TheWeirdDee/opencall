@@ -10,12 +10,17 @@ import { earlierAttempt } from "../../apps/api/src/routes/faucet";
 import { Actor, startHarness, type Harness } from "../support/api";
 
 const SECRET = "test-session-secret-0123456789abcdef";
+const PROXY = "web-proxy-secret-0123456789abcdef0123";
 let enabled: Harness;
 let disabled: Harness;
 
 beforeAll(async () => {
   const faucet = nacl.sign.keyPair();
-  enabled = await startHarness(inject("databaseUrl"), { DEVNET_FAUCET_KEYPAIR_SECRET: bs58.encode(faucet.secretKey), STARTER_KIT_PER_IP_DAILY: "2" });
+  enabled = await startHarness(inject("databaseUrl"), {
+    DEVNET_FAUCET_KEYPAIR_SECRET: bs58.encode(faucet.secretKey),
+    STARTER_KIT_PER_IP_DAILY: "2",
+    WEB_PROXY_SECRET: PROXY,
+  });
   disabled = await startHarness(inject("databaseUrl"));
 });
 afterAll(async () => {
@@ -75,6 +80,25 @@ describe("starter kits", () => {
     const result = await actor.call("POST", "/faucet/starter-kit");
     expect(result.status).toBe(429);
     expect(result.error.code).toBe("starter_kit_limited");
+  });
+
+  it("limits by the visitor's address reported by the web proxy, not the proxy's own", async () => {
+    const visitor = "203.0.113.77";
+    const ipHash = sha256(`${SECRET}:${visitor}`);
+    for (const n of [1, 2]) {
+      await enabled.core.db.insert(schema.starterKits).values({ network: "devnet", wallet: `proxy-${n}-${visitor}`, ipHash, lamports: "0", collateralRaw: "0", status: "sent" });
+    }
+    const viaProxy = { "x-opencall-proxy-secret": PROXY, "x-opencall-client-ip": visitor };
+    const same = await new Actor(enabled).signIn();
+    expect((await same.call("POST", "/faucet/starter-kit", undefined, viaProxy)).error.code).toBe("starter_kit_limited");
+    // Another visitor behind the same proxy address is unaffected.
+    const other = await new Actor(enabled).signIn();
+    const otherVisit = { ...viaProxy, "x-opencall-client-ip": "203.0.113.78" };
+    expect((await other.call("POST", "/faucet/starter-kit", undefined, otherVisit)).error.code).not.toBe("starter_kit_limited");
+    // Without the secret, the reported address is ignored and the connection's own is used.
+    const forged = await new Actor(enabled).signIn();
+    const forgedVisit = { "x-opencall-proxy-secret": "wrong", "x-opencall-client-ip": visitor };
+    expect((await forged.call("POST", "/faucet/starter-kit", undefined, forgedVisit)).error.code).not.toBe("starter_kit_limited");
   });
 
   it("records a failure and allows a retry when the cluster cannot be reached", async () => {

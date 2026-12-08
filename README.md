@@ -71,7 +71,7 @@ OpenCall does not deploy its own on-chain program.
 |---|---|---:|---|
 | Unit | `pnpm test:unit` | 41 | Units and rounding, brief canonicalisation, lifecycle rules (property-based), quote math, transaction verification, SSRF checks, decoding of real devnet transactions |
 | Database | `pnpm test:db` | 34 | Auth, communities, requests, briefs, pagination, analytics, operation reconciliation, keeper job leases, webhook retry and dead-letter |
-| Security | `pnpm test:security` | 29 + secret scan | CSRF and origin, cross-network sessions, tenant isolation, roles, invitations, uploads, CSV injection, starter-kit abuse limits |
+| Security | `pnpm test:security` | 30 + secret scan | CSRF and origin, cross-network sessions, tenant isolation, roles, invitations, uploads, CSV injection, starter-kit abuse limits per visitor address |
 | Browser | `pnpm test:e2e` | 6 per viewport | Public routes, test-wallet sign-in, error states, axe accessibility checks (desktop and mobile) |
 | Devnet | `pnpm test:devnet` | full lifecycle | Real transactions on devnet; see above |
 
@@ -83,7 +83,8 @@ CI runs lint, typecheck, unit, database, security, the production build and the 
 - **Upstream risk.** PREDICT's program has a single upgrade authority and no third-party audit. OpenCall pauses new writes automatically if the program changes.
 - **Test token.** The live deployment uses an OpenCall test token (tUSDC, mint `2tbPE7oL8RxS1gK6J8sRHaAicepHBDKgK2rpAfPJg9XW`), not PREDICT's mUSDC. The PREDICT faucet hit its global daily cap during the build, and the starter kit needs a mint OpenCall controls. The program, fees and lifecycle are the same; wallets funded from the PREDICT faucet need tUSDC to take part. Set `DEVNET_COLLATERAL_MINT` to use mUSDC instead.
 - **Liquidity deposits** can exceed Solana's compute limit on some pools ([upstream issue #12](https://github.com/sparkfun-labs/pm-amm/issues/12)). OpenCall simulates first and shows the limit instead of failing on-chain.
-- **Infrastructure.** The deployment uses the public devnet RPC endpoint. There has been no load test or backup-restore drill.
+- **Infrastructure.** The deployment uses the public devnet RPC endpoint. No backup-restore drill has been run yet.
+- **Load.** On 8 December 2026, `scripts/loadtest.mjs` ran read traffic against the live deployment with 8 concurrent clients for 45 seconds per phase. Pages: 1,537 requests, 34 per second, all succeeded, p50 225 ms, p95 347 ms. API direct: 738 requests, all succeeded, p50 461 ms, p95 647 ms. The same test found that browser requests through the web proxy were rate-limited by the proxy's address rather than the visitor's. The web proxy now forwards the visitor's address under a shared secret (`WEB_PROXY_SECRET`), so the 300-requests-per-minute limit and starter-kit allowances apply per visitor. This is a small read test, not a capacity figure.
 - **Mainnet** transactions are disabled (`MAINNET_WRITES_ENABLED=false`). Enabling them would first need legal review and an independent security review.
 
 ## Architecture
@@ -142,7 +143,7 @@ pnpm test:security
 pnpm build
 ```
 
-Database and security tests start an isolated temporary PostgreSQL. With the app running, `pnpm exec playwright install chromium` then `pnpm test:e2e`.
+Database and security tests start an isolated temporary PostgreSQL. With the app running, `pnpm exec playwright install chromium` then `pnpm test:e2e`. `node scripts/loadtest.mjs <web origin> <api origin>` sends read-only traffic to a running deployment.
 
 ### Devnet lifecycle and showcase
 
