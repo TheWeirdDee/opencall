@@ -86,7 +86,10 @@ function adapt(wallet: Wallet, account: WalletAccount, network: Network): Signin
       const [result] = await signMessage.signMessage({ account, message });
       return result.signature;
     },
-    signTransaction: signTx
+    // MetaMask's signTransaction ignores the requested chain and simulates on its session's default
+    // network, which is mainnet, so every devnet transaction appears to fail. Its signAndSendTransaction
+    // honours the chain, so MetaMask sends for itself and the server checks what landed.
+    signTransaction: signTx && !/metamask/i.test(wallet.name)
       ? async (transaction) => {
           const [result] = await signTx.signTransaction({ account, transaction, chain: chainOf(network) });
           return result.signedTransaction;

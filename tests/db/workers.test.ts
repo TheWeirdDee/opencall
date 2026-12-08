@@ -4,9 +4,12 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import type { Connection } from "@solana/web3.js";
+import { ComputeBudgetProgram, Keypair, Transaction, type Connection } from "@solana/web3.js";
+import bs58 from "bs58";
+import { memoInstruction } from "@opencall/pm-amm";
 import { schema } from "@opencall/db";
 import {
+  attachOperation,
   backoffSecs,
   claimJob,
   deliverWebhook,
@@ -27,11 +30,13 @@ afterAll(() => harness.close());
 afterEach(() => vi.restoreAllMocks());
 
 /** Answer chain reads from fixed values instead of a cluster. */
-function chain(answers: { status?: unknown; height?: number }) {
+function chain(answers: { status?: unknown; height?: number; landed?: Transaction }) {
   const protocol = harness.core.protocol("devnet");
   const connection = {
     getSignatureStatuses: async () => ({ value: [answers.status ?? null] }),
     getBlockHeight: async () => answers.height ?? 100,
+    getTransaction: async () =>
+      answers.landed ? { transaction: { message: answers.landed.compileMessage(), signatures: answers.landed.signatures.map((s) => bs58.encode(s.signature!)) } } : null,
   } as unknown as Connection;
   vi.spyOn(protocol, "call").mockImplementation(async (fn) => fn(connection, protocol.client));
   const sent: Buffer[] = [];
@@ -103,6 +108,45 @@ describe("operation reconciliation", () => {
     expect(sealed.includes(raw)).toBe(false);
     expect(openSignedTx(harness.core, sealed)).toEqual(raw);
     expect(openSignedTx(harness.core, raw)).toBeNull();
+  });
+});
+
+describe("a transaction the wallet sent itself", () => {
+  // MetaMask signs and sends on its own and may add a priority fee or a newer blockhash first.
+  const actor = Keypair.generate();
+  const blockhash = (n: number) => bs58.encode(Buffer.alloc(32, n));
+  const build = (memo: string, extra: Transaction["instructions"] = [], hash = blockhash(1)) =>
+    new Transaction({ feePayer: actor.publicKey, blockhash: hash, lastValidBlockHeight: 200 }).add(
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 }),
+      ...extra,
+      memoInstruction(actor.publicKey, memo),
+    );
+  const prepared = () =>
+    operation({
+      actor: actor.publicKey.toBase58(),
+      status: "prepared",
+      signature: null,
+      preparedTx: build("opencall:commit").serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
+    });
+  const send = (tx: Transaction) => {
+    tx.sign(actor);
+    return bs58.encode(tx.signature!);
+  };
+
+  it("is accepted when only the priority fee and blockhash changed", async () => {
+    const landed = build("opencall:commit", [ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 5000 })], blockhash(2));
+    const signature = send(landed);
+    chain({ landed, status: { err: { InstructionError: [0, "Custom"] }, confirmationStatus: "confirmed" } });
+    const result = await attachOperation(harness.core, await prepared(), signature);
+    expect(result.signature).toBe(signature);
+    expect(result.status).toBe("confirmed_failed");
+  });
+
+  it("is refused when it does something other than what was prepared", async () => {
+    const landed = build("opencall:something-else");
+    const signature = send(landed);
+    chain({ landed });
+    await expect(attachOperation(harness.core, await prepared(), signature)).rejects.toMatchObject({ code: "signature_mismatch" });
   });
 });
 

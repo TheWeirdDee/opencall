@@ -46,10 +46,15 @@ export interface VerifiedTransaction {
   blockhash: string;
 }
 
+/**
+ * `landed` is for a transaction a wallet sent itself and that is already on-chain: the wallet may
+ * have refreshed the blockhash before sending, which cannot change what the transaction does.
+ */
 export function verifySigned(
   preparedBase64: string,
   signedBase64: string,
   programId: PublicKey,
+  options: { landed?: boolean } = {},
 ): VerifiedTransaction {
   const prepared = Transaction.from(Buffer.from(preparedBase64, "base64"));
   const raw = Buffer.from(signedBase64, "base64");
@@ -58,7 +63,7 @@ export function verifySigned(
   if (!signed.feePayer || !prepared.feePayer || !signed.feePayer.equals(prepared.feePayer)) {
     throw new Error("The fee payer changed.");
   }
-  if (signed.recentBlockhash !== prepared.recentBlockhash) throw new Error("The blockhash changed.");
+  if (!options.landed && signed.recentBlockhash !== prepared.recentBlockhash) throw new Error("The blockhash changed.");
 
   const message = signed.compileMessage();
   if (message.header.numRequiredSignatures !== 1) throw new Error("An unexpected signer was added.");

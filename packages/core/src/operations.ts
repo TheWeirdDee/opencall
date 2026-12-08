@@ -641,15 +641,43 @@ export async function reconcileOpenOperations(core: Core, network: Network): Pro
  * For wallets that sign and send themselves: record the returned signature, then let
  * reconciliation prove what the transaction actually did.
  */
+/** Wait briefly for a wallet-sent transaction and require it to do exactly what was prepared. */
+async function verifyLanded(core: Core, row: OperationRow, signature: string): Promise<void> {
+  const protocol = core.protocol(row.network as Network);
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const landed = await protocol
+      .call((c) => c.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }))
+      .catch(() => null);
+    if (landed) {
+      if (landed.transaction.message.version !== "legacy") {
+        throw invalidState("The wallet changed the transaction format, so it cannot be matched to what was prepared.", "signature_mismatch");
+      }
+      const tx = Transaction.populate(landed.transaction.message as Parameters<typeof Transaction.populate>[0], landed.transaction.signatures);
+      try {
+        verifySigned(row.preparedTx, tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"), protocol.programId, { landed: true });
+      } catch (e) {
+        throw invalidState(`The transaction your wallet sent does not match what was prepared: ${(e as Error).message}`, "signature_mismatch");
+      }
+      if (tx.feePayer?.toBase58() !== row.actor) throw invalidState("The transaction was sent from another wallet.", "signature_mismatch");
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  throw invalidState(
+    "Your wallet sent a transaction that has not appeared on Solana yet. Check your activity in a minute before trying again.",
+    "signature_unconfirmed",
+  );
+}
+
 export async function attachOperation(core: Core, row: OperationRow, signature: string): Promise<OperationRow> {
   if (row.status !== "prepared") return reconcileOperation(core, row);
   // A self-sending wallet returns only a signature, not the signed bytes. Verify the signature
   // really signs the prepared message (same fee payer and instructions) before trusting it.
   const prepared = Transaction.from(Buffer.from(row.preparedTx, "base64"));
   prepared.addSignature(new PublicKey(row.actor), Buffer.from(bs58.decode(signature)));
-  if (!prepared.verifySignatures()) {
-    throw invalidState("The signature does not match the prepared transaction.", "signature_mismatch");
-  }
+  // Wallets that send for themselves may first add a priority fee or refresh the blockhash. Then the
+  // signature covers a different message, so check the transaction that actually landed instead.
+  if (!prepared.verifySignatures()) await verifyLanded(core, row, signature);
   const [claimed] = await core.db
     .update(schema.txOperations)
     .set({ status: "broadcast", signature, updatedAt: new Date() })
