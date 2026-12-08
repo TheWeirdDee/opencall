@@ -88,7 +88,7 @@ export function CampaignView({ network, slug, id, initial }: { network: Network;
       </div>
 
       <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <div className="lg:sticky lg:top-28">
+        <div className="lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain lg:rounded-card">
           <ActionCard campaign={campaign} position={position.data} />
         </div>
       </aside>
