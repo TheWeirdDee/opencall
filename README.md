@@ -47,6 +47,30 @@ Most markets stay small. A [CNBC analysis](https://longbridge.com/en/news/291550
 - **Positions live in the user's wallet.** YES and NO are ordinary SPL tokens, and liquidity positions are program accounts owned by the wallet. OpenCall never takes custody.
 - **pm-AMM fits small markets with an end date.** An order book needs market makers that a niche question rarely has. LMSR needs someone to fund a subsidy they expect to lose, which is the cost OpenCall shares. A constant-product AMM's liquidity providers lose value faster and faster as expiry nears. A parimutuel pool has no price to exit at. pm-AMM scales liquidity with the square root of time remaining, keeping the LP's expected loss rate steady. The commitment vault in front of it turns many small commitments into opening liquidity. See [How it works](https://opencall-app.vercel.app/docs/how-it-works).
 
+## Architecture
+
+```mermaid
+flowchart LR
+  U[Wallet] -->|signs| W[Next.js web]
+  W -->|/api/v1 proxy| A[Fastify API]
+  A --> DB[(PostgreSQL)]
+  A -->|prepare, simulate, verify, relay| S[Solana devnet / PREDICT]
+  K[Keeper] -->|permissionless launch| S
+  K --> DB
+  I[Indexer] -->|read and decode| S
+  I --> DB
+  I --> N[Notifications and webhooks]
+```
+
+- `apps/web`: landing page, docs, participant, operator and public pages.
+- `apps/api`: authentication, communities, briefs, unsigned transaction preparation and relay, evidence and analytics.
+- `packages/pm-amm`: PREDICT adapter, instruction builders, quotes, transaction verification and decoding.
+- `packages/core`: chain projection, operations, keeper jobs, ingestion, notifications and analytics.
+- `packages/db`: Drizzle schema and migrations. `packages/shared`: DTOs, schemas, lifecycle rules and copy.
+- `workers/keeper`, `workers/indexer`: persistent processes.
+
+Every financial action follows one path. The API builds and simulates the transaction, and the browser checks the programs and fee payer. The wallet signs, and the API verifies the signed message matches what it prepared before relaying it. The API saves the signature before sending and reconciles the result from the chain. A lost response is reconciled before a new signature is ever requested.
+
 ## What was built during the hackathon
 
 Everything in this repository is new work for the Solana Perps and Prediction Markets hackathon: the web app, API, PREDICT adapter, keeper, indexer, data model, tests and docs. The repository was created on 7 December 2026. Its first commits import work done before that date in large batches, so the history does not show day-by-day progress.
@@ -82,40 +106,6 @@ Start with the [featured public walkthrough](https://opencall-app.vercel.app/dev
 | Devnet | `pnpm test:devnet` | full lifecycle | Real transactions on devnet; see above |
 
 CI runs lint, typecheck, unit, database, security, the production build and the browser suite on every push.
-
-## Known limitations
-
-- **Resolution is centralised.** The authority wallet named in the brief resolves the market. PREDICT has no dispute process; the signed brief is a public commitment, not something the program enforces.
-- **Upstream risk.** PREDICT's program has a single upgrade authority and no third-party audit. New preparations and keeper launches require the live program ID, owner and deployment slot to match an explicit approval stored in PostgreSQL. Missing approval, a mismatch or an unverifiable deployment blocks new writes, including after restarts. This detects upgrades; it does not establish that the approved program is safe.
-- **Test token.** The live deployment uses an OpenCall test token (tUSDC, mint `2tbPE7oL8RxS1gK6J8sRHaAicepHBDKgK2rpAfPJg9XW`), not PREDICT's mUSDC. The PREDICT faucet hit its global daily cap during the build, and the starter kit needs a mint OpenCall controls. The program, fees and lifecycle are the same; wallets funded from the PREDICT faucet need tUSDC to take part. Set `DEVNET_COLLATERAL_MINT` to use mUSDC instead.
-- **Liquidity deposits** can exceed Solana's compute limit on some pools ([upstream issue #12](https://github.com/sparkfun-labs/pm-amm/issues/12)). OpenCall simulates first and shows the limit instead of failing on-chain.
-- **Infrastructure.** The deployment uses the public devnet RPC endpoint. A local logical backup/restore drill on 8 December restored 40 tables and 980 rows with matching counts, then reindexed three campaigns against real devnet. This was an isolated development copy, not a production disaster-recovery rehearsal.
-- **Load.** On 8 December 2026, `scripts/loadtest.mjs` ran read traffic against the live deployment with 8 concurrent clients for 45 seconds per phase. Pages: 1,537 requests, 34 per second, all succeeded, p50 225 ms, p95 347 ms. API direct: 738 requests, all succeeded, p50 461 ms, p95 647 ms. The same test found that browser requests through the web proxy were rate-limited by the proxy's address rather than the visitor's. The web proxy now forwards the visitor's address under a shared secret (`WEB_PROXY_SECRET`), so the 300-requests-per-minute limit and starter-kit allowances apply per visitor. This is a small read test, not a capacity figure.
-- **Mainnet** transactions are disabled (`MAINNET_WRITES_ENABLED=false`). Enabling them would first need legal review and an independent security review.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  U[Wallet] -->|signs| W[Next.js web]
-  W -->|/api/v1 proxy| A[Fastify API]
-  A --> DB[(PostgreSQL)]
-  A -->|prepare, simulate, verify, relay| S[Solana devnet / PREDICT]
-  K[Keeper] -->|permissionless launch| S
-  K --> DB
-  I[Indexer] -->|read and decode| S
-  I --> DB
-  I --> N[Notifications and webhooks]
-```
-
-- `apps/web`: landing page, docs, participant, operator and public pages.
-- `apps/api`: authentication, communities, briefs, unsigned transaction preparation and relay, evidence and analytics.
-- `packages/pm-amm`: PREDICT adapter, instruction builders, quotes, transaction verification and decoding.
-- `packages/core`: chain projection, operations, keeper jobs, ingestion, notifications and analytics.
-- `packages/db`: Drizzle schema and migrations. `packages/shared`: DTOs, schemas, lifecycle rules and copy.
-- `workers/keeper`, `workers/indexer`: persistent processes.
-
-Every financial action follows one path. The API builds and simulates the transaction, and the browser checks the programs and fee payer. The wallet signs, and the API verifies the signed message matches what it prepared before relaying it. The API saves the signature before sending and reconciles the result from the chain. A lost response is reconciled before a new signature is ever requested.
 
 ## Run locally
 
@@ -166,3 +156,19 @@ Database and security tests start an isolated temporary PostgreSQL. With the app
 No independent security audit, organic traction or production uptime is claimed.
 
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [SECURITY.md](SECURITY.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE).
+
+### Operational checks
+
+- **Load (8 December 2026).** `scripts/loadtest.mjs`, 8 concurrent clients for 45 seconds per phase against the live deployment: pages 1,537 requests at 34 per second, all succeeded, p50 225 ms, p95 347 ms; API 738 requests, all succeeded, p50 461 ms, p95 647 ms. The web proxy forwards each visitor's address under `WEB_PROXY_SECRET`, so rate limits and starter-kit allowances apply per visitor. A small read test, not a capacity figure.
+- **Backup and restore (8 December 2026).** A logical backup of a development copy restored 40 tables and 980 rows with matching counts, then reindexed three campaigns from devnet. Not a production disaster-recovery rehearsal.
+- **RPC.** The deployment uses the public devnet RPC endpoint.
+
+## Scope and trade-offs
+
+These are deliberate choices for a devnet hackathon build, or properties of the upstream PREDICT program that OpenCall cannot change.
+
+- **The market authority resolves.** PREDICT has no dispute process, so the wallet named in the signed brief resolves the market. The brief is a public commitment; the program does not enforce it.
+- **PREDICT is unaudited and upgradeable.** OpenCall refuses new transactions unless the live program matches an explicitly approved deployment (program ID, owner and deployment slot). This catches upgrades; it does not make the program safe.
+- **Test token.** The live deployment uses OpenCall's tUSDC (mint `2tbPE7oL8RxS1gK6J8sRHaAicepHBDKgK2rpAfPJg9XW`) so every new wallet gets a starter kit; PREDICT's faucet hit its daily cap during the build. Set `DEVNET_COLLATERAL_MINT` to use mUSDC.
+- **Some liquidity deposits exceed Solana's compute limit** ([upstream issue #12](https://github.com/sparkfun-labs/pm-amm/issues/12)). OpenCall simulates first and explains the limit instead of failing on-chain.
+- **Devnet only.** Mainnet transactions are disabled until legal and independent security reviews.
