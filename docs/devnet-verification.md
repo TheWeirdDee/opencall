@@ -1,10 +1,18 @@
 # Devnet verification
 
-Verified on 7 December 2026, approximately 13:02 to 13:15 WAT. This is controlled automated QA using test collateral. It is not organic adoption, a security audit, a mainnet test, or an uptime measurement.
+Verified on 7 December 2026, approximately 13:02 to 13:15 WAT (12:02 to 12:15 UTC). This is controlled automated QA using test collateral. It is not organic adoption, a security audit, a mainnet test, or an uptime measurement.
+
+The run used a local OpenCall stack (API, keeper, indexer and database on the developer's machine) against the real PREDICT program on Solana devnet. Every transaction below is a real devnet transaction and can be checked on Solana Explorer. The campaign IDs belong to that local database, so they do not exist on the public deployment.
 
 The local run completed in 787.8 seconds, including real commitment and trading windows. All six swap directions, liquidity deposit, withdrawal, pair redemption, a transferred holding, an underfunded refund, authority resolution and collateral payouts succeeded.
 
-The funded campaign ID is `faaf15bd-3989-4ce3-a01b-8d105e2bd194`; its request and immutable brief are available through the public campaign API on the running deployment. The refund campaign ID is `3fc375db-85b5-420a-a1e4-dc1b86b2bfb1`. This repository does not yet name a verified public web deployment.
+Local campaign IDs: funded `faaf15bd-3989-4ce3-a01b-8d105e2bd194`, refunded `3fc375db-85b5-420a-a1e4-dc1b86b2bfb1`.
+
+## On the public deployment
+
+The public app at https://opencall-app.vercel.app was populated the same day by the same script, run against the production API (release `c41b05a`). That run covered request, signed brief, vault creation, two commits, keeper launch, two LP claims, three swaps (`usdcToYes`, `usdcToNo`, `noToUsdc`), authority resolution, residual and winnings claims, and an underfunded refund. Its campaigns are in the [OpenCall Demo community](https://opencall-app.vercel.app/devnet/c/opencall-demo), labelled QA, and every decoded transaction is on the [evidence page](https://opencall-app.vercel.app/devnet/evidence). The remaining actions (three more swap directions, LP deposit and withdrawal, pair redemption, a transferred holding) were verified in the local run below.
+
+The public deployment's [showcase community](https://opencall-app.vercel.app/devnet/c/showcase) is run by the OpenCall team so visitors can trade and commit. It is labelled as team-run and reported separately from community activity.
 
 ## On-chain receipts
 
