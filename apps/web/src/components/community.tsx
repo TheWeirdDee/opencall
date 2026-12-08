@@ -413,6 +413,26 @@ export function RequestDetail({ slug, id }: { slug: string; id: string }) {
         </section>
       </article>
       <aside className="grid content-start gap-3">
+        {me?.memberships.some((m) => m.slug === slug) && (
+          <Panel className="grid gap-3 border-lime/40">
+            <p className="font-medium">You run this community</p>
+            <p className="text-sm text-muted">
+              {r.status === "approved"
+                ? "This request is approved. Commission it to create the market."
+                : r.status === "declined"
+                  ? "You declined this request."
+                  : "Review it: approve it to turn it into a market, or decline it with a reason the requester can read."}
+            </p>
+            {r.status !== "declined" && (
+              <Link
+                href={`/${network}/app/${slug}/requests/${r.id}`}
+                className="inline-flex min-h-11 items-center justify-center rounded-md bg-lime px-5 text-sm font-medium text-lime-ink"
+              >
+                {r.status === "approved" ? "Commission this request" : "Review this request"}
+              </Link>
+            )}
+          </Panel>
+        )}
         <Panel className="grid gap-3">
           <p className="num text-3xl">{r.supportCount}</p>
           <p className="text-sm text-muted">wallets support this request</p>

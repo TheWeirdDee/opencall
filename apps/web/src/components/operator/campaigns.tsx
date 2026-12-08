@@ -523,7 +523,19 @@ export function CommissionPicker({ slug }: { slug: string }) {
           ))}
         </ul>
       ) : (
-        <Empty title="No approved requests yet." action={<LinkButton href={`/${network}/app/${slug}/requests`}>Review requests</LinkButton>} />
+        <Empty
+          title="No approved requests yet."
+          action={
+            <span className="flex flex-wrap justify-center gap-2">
+              <LinkButton href={`/${network}/c/${slug}/requests/new`}>Post a request</LinkButton>
+              <LinkButton variant="secondary" href={`/${network}/app/${slug}/requests`}>
+                Review requests
+              </LinkButton>
+            </span>
+          }
+        >
+          A market starts from a question someone asked. Post a request (or have a member post one), approve it under Requests, then come back here to commission it.
+        </Empty>
       )}
     </div>
   );

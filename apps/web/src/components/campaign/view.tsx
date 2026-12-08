@@ -223,6 +223,30 @@ function PriceChart({ history }: { history: HistoryDto | undefined }) {
   );
 }
 
+/** What this wallet has committed, and what happens to it next, in plain steps. */
+function YourCommitment({ campaign, position }: { campaign: CampaignDto; position: import("@opencall/shared").PositionDto | undefined }) {
+  const unit = useUnit();
+  const commit = position?.commit;
+  if (!commit) return null;
+  const yes = BigInt(commit.yesRaw);
+  const no = BigInt(commit.noRaw);
+  if (yes + no === 0n) return null;
+  const sides = [yes > 0n ? `${amount(yes, unit)} on YES` : null, no > 0n ? `${amount(no, unit)} on NO` : null].filter(Boolean).join(" and ");
+  const closes = campaign.commitEndTs ? utc(campaign.commitEndTs) : "the end of the commitment window";
+  return (
+    <Notice tone="lime" title={`You committed ${amount(yes + no, unit)}`}>
+      <p>{sides}. Nothing else is needed from you until commitments close.</p>
+      <ol className="mt-2 list-decimal space-y-1 pl-5">
+        <li>Commitments close at {closes}. You can add more until then.</li>
+        <li>
+          If the campaign reaches its {amount(campaign.minTotalRaw, unit)} target, the market launches on its own and trading opens on this page. Come back to claim your liquidity position.
+        </li>
+        <li>If it does not reach the target, come back after the window closes to claim a full refund.</li>
+      </ol>
+    </Notice>
+  );
+}
+
 function ActionCard({ campaign, position }: { campaign: CampaignDto; position: import("@opencall/shared").PositionDto | undefined }) {
   const { network } = useWallet();
   const unit = useUnit();
@@ -286,12 +310,16 @@ function ActionCard({ campaign, position }: { campaign: CampaignDto; position: i
     <Panel className="grid gap-4" as="aside">
       <h2 className="text-lg font-medium">{title}</h2>
       {position && (
-        <dl className="grid grid-cols-3 gap-2 rounded-xl bg-canvas p-3 text-xs">
-          <Stat label={unit} value={formatUnits(position.collateralRaw)} />
-          <Stat label="YES" value={formatUnits(position.yesRaw)} />
-          <Stat label="NO" value={formatUnits(position.noRaw)} />
-        </dl>
+        <div className="grid gap-1">
+          <p className="text-xs text-faint">In your wallet</p>
+          <dl className="grid grid-cols-3 gap-2 rounded-xl bg-canvas p-3 text-xs">
+            <Stat label={unit} value={formatUnits(position.collateralRaw)} />
+            <Stat label="YES tokens" value={formatUnits(position.yesRaw)} />
+            <Stat label="NO tokens" value={formatUnits(position.noRaw)} />
+          </dl>
+        </div>
       )}
+      {(state === "funding" || state === "target_met") && <YourCommitment campaign={campaign} position={position} />}
       {body}
       <p className="border-t border-line pt-3 text-xs text-faint">
         Your wallet signs every financial action. <Link href="/docs/risks" className="underline">Read market risks</Link>.

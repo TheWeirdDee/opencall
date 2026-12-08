@@ -10,7 +10,7 @@ import { ApiError, get, send } from "@/lib/api";
 import { local, short, utc } from "@/lib/format";
 import { RequestRow, RequestStatus } from "../lists";
 import { useWallet } from "../providers";
-import { Address, Badge, Button, Empty, ErrorState, Field, Input, Loading, Notice, PageHeader, Panel, Tabs, Textarea } from "../ui";
+import { Address, Badge, Button, Empty, LinkButton, ErrorState, Field, Input, Loading, Notice, PageHeader, Panel, Tabs, Textarea } from "../ui";
 import { useOperatorWorkspace } from "./shell";
 
 export function RequestQueue({ slug }: { slug: string }) {
@@ -27,7 +27,9 @@ export function RequestQueue({ slug }: { slug: string }) {
   const rows = (requests.data ?? []).filter((r) => (tab === "open" ? ["submitted", "in_review"].includes(r.status) : r.status === tab));
   return (
     <div className="grid gap-6">
-      <PageHeader title="Requests">Approve clear, resolvable questions. Declines need a reason the requester can read.</PageHeader>
+      <PageHeader title="Requests" actions={<LinkButton href={`/${network}/c/${slug}/requests/new`}>Post a request</LinkButton>}>
+        Approve clear, resolvable questions. Declines need a reason the requester can read. Requests come from your community page; you can post one yourself.
+      </PageHeader>
       <Tabs
         label="Request status"
         value={tab}

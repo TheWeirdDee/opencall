@@ -9,7 +9,7 @@ import { workspaceCreateSchema, type CampaignSummaryDto, type RequestDto, type W
 import { get, send } from "@/lib/api";
 import { RequestRow } from "../lists";
 import { useWallet } from "../providers";
-import { Button, CopyButton, Empty, Field, Input, LinkButton, Notice, PageHeader, Stat, Textarea } from "../ui";
+import { Button, CopyButton, Empty, Field, Input, LinkButton, Notice, PageHeader, Panel, Stat, Textarea } from "../ui";
 import { useOperatorWorkspace } from "./shell";
 
 export function NewCommunity() {
@@ -68,7 +68,11 @@ export function NewCommunity() {
             />
           )}
         </Field>
-        <Field label="Address" hint={`opencall.app/${network}/c/${form.slug || "your-community"}`} error={errors.slug}>
+        <Field
+          label="Address"
+          hint={`Filled in from the name; you can change it. Your community page: /${network}/c/${form.slug || "your-community"}`}
+          error={errors.slug}
+        >
           {(id, d) => (
             <Input
               id={id}
@@ -125,9 +129,68 @@ export function Overview({ slug }: { slug: string }) {
   const needsResolution = campaigns.data?.filter((c) => c.state === "trading_ended" || c.state === "resolution_pending") ?? [];
   const drafts = campaigns.data?.filter((c) => c.publication === "draft" || c.publication === "signed" || c.publication === "creation_pending") ?? [];
   const base = `/${network}/app/${ws.slug}`;
+  const requestLink = `/${network}/c/${ws.slug}/requests/new`;
+  const all = requests.data ?? [];
+  const published = campaigns.data?.filter((c) => c.publication === "published") ?? [];
+  const steps = [
+    {
+      title: "Collect a question",
+      body: "Members ask for a market on your community page. You can post one yourself to start.",
+      done: all.length > 0,
+      action: (
+        <span className="flex flex-wrap items-center gap-2">
+          <LinkButton href={requestLink}>Post a request</LinkButton>
+          <CopyButton value={typeof window !== "undefined" ? `${window.location.origin}${requestLink}` : ""} label="Copy link for members" />
+        </span>
+      ),
+    },
+    {
+      title: "Approve it",
+      body: "Check that the question has a clear YES/NO answer, a cutoff and a public source.",
+      done: all.some((r) => r.status === "approved"),
+      action: <LinkButton variant="secondary" href={`${base}/requests`}>Review requests{pending.length ? ` (${pending.length})` : ""}</LinkButton>,
+    },
+    {
+      title: "Commission and publish a campaign",
+      body: "Set the rules, funding target and windows, sign the brief, then create the vault on Solana.",
+      done: published.length > 0,
+      action: <LinkButton variant="secondary" href={`${base}/campaigns/new`}>Commission a market</LinkButton>,
+    },
+    {
+      title: "Members fund it, then it trades",
+      body: "Share the campaign link. When the target is met and commitments close, the market launches by itself.",
+      done: published.some((c) => !["funding", "target_met", "refund_available"].includes(c.state)),
+      action: published[0] ? <LinkButton variant="secondary" href={`/${network}/c/${ws.slug}/campaigns/${published[0].id}`}>Open your campaign</LinkButton> : null,
+    },
+    {
+      title: "Resolve after the cutoff",
+      body: "The authority wallet picks the outcome from the agreed source. Winners then claim.",
+      done: campaigns.data?.some((c) => c.state === "resolved") ?? false,
+      action: <LinkButton variant="secondary" href={`${base}/resolution`}>Resolution</LinkButton>,
+    },
+  ];
+  const next = steps.findIndex((step) => !step.done);
   return (
     <div className="grid gap-8">
       <PageHeader title="Overview" />
+      {next !== -1 && (
+        <Panel className="grid gap-4">
+          <h2 className="text-lg font-medium">Get a market live: next step {next + 1} of {steps.length}</h2>
+          <ol className="grid gap-3">
+            {steps.map((step, i) => (
+              <li key={step.title} className={`grid gap-2 rounded-xl border p-4 sm:grid-cols-[1fr_auto] sm:items-center ${i === next ? "border-lime/50" : "border-line"}`}>
+                <div>
+                  <p className={`font-medium ${step.done ? "text-muted line-through" : "text-ink"}`}>
+                    {i + 1}. {step.title} {step.done && <span className="text-lime no-underline">✓</span>}
+                  </p>
+                  <p className="text-sm text-muted">{step.body}</p>
+                </div>
+                {i === next && step.action}
+              </li>
+            ))}
+          </ol>
+        </Panel>
+      )}
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Requests to review" value={requests.isLoading ? "…" : pending.length} />
         <Stat label="Approved, not commissioned" value={requests.isLoading ? "…" : approved.length} />
@@ -137,7 +200,10 @@ export function Overview({ slug }: { slug: string }) {
       <section className="grid gap-3">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-medium">Review queue</h2>
-          <span className="flex gap-2">
+          <span className="flex flex-wrap gap-2">
+            <LinkButton variant="secondary" href={requestLink}>
+              Post a request
+            </LinkButton>
             <LinkButton variant="secondary" href={`${base}/requests`}>
               Review requests
             </LinkButton>
@@ -151,7 +217,9 @@ export function Overview({ slug }: { slug: string }) {
             ))}
           </ul>
         ) : (
-          <Empty title="Start by collecting questions from your community." action={<CopyButton value={typeof window !== "undefined" ? `${window.location.origin}/${network}/c/${ws.slug}/requests/new` : ""} label="Copy request link for members" />} />
+          <Empty title="No requests waiting for review." action={<LinkButton href={requestLink}>Post a request</LinkButton>}>
+            Members post requests on your community page. Share the link, or post one yourself.
+          </Empty>
         )}
       </section>
       {needsResolution.length > 0 && (

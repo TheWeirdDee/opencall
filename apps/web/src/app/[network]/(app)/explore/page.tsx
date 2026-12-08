@@ -39,7 +39,7 @@ export default function ExplorePage() {
   const items = query.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <div className="grid gap-8">
-      <PageHeader title="Explore community prediction markets">Campaigns are public from funding through settlement. Every number comes from verified chain state.</PageHeader>
+      <PageHeader title="Explore community prediction markets">Campaigns are public from funding through settlement. Every number comes from verified chain state. A request appears here once its community approves it and publishes a campaign.</PageHeader>
       <form
         className="grid gap-3 sm:grid-cols-[1fr_220px_auto]"
         onSubmit={(e) => {
