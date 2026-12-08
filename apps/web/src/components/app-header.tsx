@@ -42,7 +42,7 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur">
       <NetworkBanner />
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
         <Logo />
         <Badge tone={network === "devnet" ? "amber" : "danger"}>{network === "devnet" ? "Devnet" : "Mainnet"}</Badge>
         <nav aria-label="App" className="ml-4 hidden items-center gap-1 text-sm lg:flex">
@@ -64,7 +64,7 @@ export function AppHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {me && (
-            <Link href={`/${network}/notifications`} className="relative grid min-h-11 min-w-11 place-items-center rounded-md text-muted hover:bg-raised hover:text-ink" aria-label={`Notifications${unread.data?.unread ? `, ${unread.data.unread} unread` : ""}`}>
+            <Link href={`/${network}/notifications`} className="relative hidden min-h-11 min-w-11 place-items-center sm:grid rounded-md text-muted hover:bg-raised hover:text-ink" aria-label={`Notifications${unread.data?.unread ? `, ${unread.data.unread} unread` : ""}`}>
               <Bell width={18} height={18} />
               {!!unread.data?.unread && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-lime" aria-hidden />}
             </Link>
@@ -79,7 +79,12 @@ export function AppHeader() {
       </div>
       {open && (
         <nav id="mobile-nav" aria-label="App" className="grid gap-1 border-t border-line px-4 py-3 lg:hidden">
-          {[...links, ...(operatorOf ? [{ href: `/${network}/app/${operatorOf.slug}`, label: "Operator" }] : []), { href: `/${network}/settings`, label: "Settings" }].map((link) => (
+          {[
+            ...links,
+            ...(operatorOf ? [{ href: `/${network}/app/${operatorOf.slug}`, label: "Operator" }] : []),
+            ...(me ? [{ href: `/${network}/notifications`, label: unread.data?.unread ? `Notifications (${unread.data.unread} unread)` : "Notifications" }] : []),
+            { href: `/${network}/settings`, label: "Settings" },
+          ].map((link) => (
             <Link key={link.href} href={link.href} className="rounded-xl px-3 py-3 text-ink hover:bg-raised" onClick={() => setOpen(false)}>
               {link.label}
             </Link>
@@ -116,12 +121,12 @@ export function WalletButton() {
   if (!me || me.wallet !== wallet.address) {
     return (
       <Button variant="secondary" busy={signingIn} onClick={() => ensureSession().catch(() => {})} title={`${wallet.name}: ${wallet.address}`}>
-        Verify {short(wallet.address)}
+        Verify<span className="hidden sm:inline"> {short(wallet.address)}</span>
       </Button>
     );
   }
   return (
-    <Link href={`/${useWallet().network}/settings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm text-ink hover:bg-raised" title={`${wallet.name}: ${wallet.address}`}>
+    <Link href={`/${useWallet().network}/settings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink hover:bg-raised sm:px-4" title={`${wallet.name}: ${wallet.address}`}>
       <span className="h-2 w-2 rounded-full bg-lime" aria-hidden />
       <span className="font-mono">{short(wallet.address)}</span>
       <span className="sr-only">connected. Open settings</span>

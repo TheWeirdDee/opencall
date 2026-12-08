@@ -40,6 +40,8 @@ test("signing out ends the session and forgets the wallet", async ({ page }) => 
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create test wallet", exact: true }).click();
   await expect(page.getByText("Verified.", { exact: true })).toBeVisible({ timeout: 30_000 });
+  // A signed-in header must still fit a phone screen, or its menu button ends up off-screen.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if ((page.viewportSize()?.width ?? 1280) < 640) {
     await page.getByRole("button", { name: "Menu" }).click();
   }
