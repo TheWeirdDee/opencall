@@ -11,7 +11,7 @@ export function SmoothScroll() {
     const lenis = new Lenis({
       autoRaf: true,
       lerp: 0.1,
-      anchors: { offset: -16 },
+      anchors: { offset: -112 },
       allowNestedScroll: true,
       prevent: (node) => node.closest("dialog, [data-lenis-prevent]") !== null,
     });

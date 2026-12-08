@@ -9,6 +9,7 @@ import {
   ingestCampaign,
   parseEnv,
   processOutbox,
+  programApprovalProblem,
   reconcileFinality,
   reconcileOpenOperations,
   samplePrice,
@@ -22,26 +23,11 @@ const env = parseEnv(baseEnvSchema.extend({ INDEXER_INTERVAL_MS: z.coerce.number
 const core = createCore(env, "indexer", 5);
 const lastIngest = new Map<string, number>();
 let stopping = false;
-/** Last-deploy slot of the program per network; a change means the program was upgraded. */
-const programDeploySlot = new Map<Network, string | null>();
-
 const ACTIVE = ["unverified", "funding", "target_met", "eligible", "launch_pending", "launch_blocked", "live", "trading_ended", "resolution_pending"];
 
 async function checkProgram(network: Network) {
-  const deployment = await core.protocol(network).verifyDeployment();
-  const previous = programDeploySlot.get(network);
-  if (previous && deployment.programDeploySlot !== previous) {
-    // The program was upgraded while we were running: stop new writes until someone looks.
-    await core.db
-      .insert(schema.writePolicies)
-      .values({ network, paused: true, reason: "The on-chain program changed. New transactions are paused pending review.", updatedBy: "indexer" })
-      .onConflictDoUpdate({
-        target: schema.writePolicies.network,
-        set: { paused: true, reason: "The on-chain program changed. New transactions are paused pending review.", updatedBy: "indexer", updatedAt: new Date() },
-      });
-    core.log.error({ network, from: previous, to: deployment.programDeploySlot }, "ALERT program changed, writes paused");
-  }
-  programDeploySlot.set(network, deployment.programDeploySlot);
+  const problem = await programApprovalProblem(core, network);
+  if (problem) core.log.error({ network, reason: problem }, "PREDICT deployment review required; preparation and keeper writes are gated");
 }
 
 async function tick(network: Network) {

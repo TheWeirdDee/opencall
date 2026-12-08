@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { schema } from "@opencall/db";
 import { AccountInvalidError, poolAt, type MarketState, type VaultState } from "@opencall/pm-amm";
 import { decide, type Decision, type Freshness, type Network, type PublicationState } from "@opencall/shared";
+import { programApprovalProblem } from "./program-approval";
 import { emit, type Core } from "./context";
 
 export type CampaignRow = typeof schema.campaigns.$inferSelect;
@@ -18,12 +19,13 @@ export interface CampaignChain {
   market: MarketState | null;
 }
 
-export async function isWritePaused(core: Core, network: Network): Promise<string | null> {
+export async function isWritePaused(core: Core, network: Network, freshProgramCheck = false): Promise<string | null> {
   if (network === "mainnet" && !core.env.MAINNET_WRITES_ENABLED) {
     return "Mainnet transactions are not enabled. Use the devnet application with test tokens.";
   }
   const [policy] = await core.db.select().from(schema.writePolicies).where(eq(schema.writePolicies.network, network));
-  return policy?.paused ? (policy.reason ?? "New transactions are paused.") : null;
+  if (policy?.paused) return policy.reason ?? "New transactions are paused.";
+  return programApprovalProblem(core, network, freshProgramCheck);
 }
 
 export function freshnessOf(lastVerifiedAt: Date | null): Freshness {

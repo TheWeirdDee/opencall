@@ -1,5 +1,6 @@
 // Drives the real API in-process: real database, real signatures, real sessions.
 // Only the Solana clock is substituted, and only in these isolated tests.
+import { schema } from "@opencall/db";
 import { randomUUID } from "node:crypto";
 import bs58 from "bs58";
 import nacl from "tweetnacl";
@@ -29,6 +30,10 @@ export async function startHarness(databaseUrl: string, overrides: Record<string
     ...overrides,
   });
   const core = createCore(config.env, "test");
+  // Explicit fixture approval: tests never approve a live-chain deployment.
+  const protocol = core.protocol("devnet");
+  protocol.verifyDeployment = async () => ({ programOwner: "fixture-loader", programDeploySlot: "100", decimals: 6 });
+  await core.db.insert(schema.programApprovals).values({ network: "devnet", programId: protocol.programId.toBase58(), programOwner: "fixture-loader", deploymentSlot: "100", approvedBy: "test-harness", reason: "Controlled database test fixture" }).onConflictDoNothing();
   const app = await buildApp(core, config);
   return {
     app,

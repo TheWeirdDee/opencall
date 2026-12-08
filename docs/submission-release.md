@@ -32,7 +32,9 @@ Lint, typecheck, all 41 unit tests and the production build passed. Six new Play
 
 - Outside operator pilot and approved feedback: not yet completed; use [operator-pilot.md](operator-pilot.md).
 - Published narrated video and exact-release fresh phone trade: pending.
-- Operator-approved program deployment baseline persisted across restarts, with downtime-upgrade regression coverage: pending. The current process-local indexer check cannot detect an upgrade that happened while it was stopped.
+- Durable program approval is implemented in `program_approvals`. Preparation and keeper launches verify the live program against the persisted ID, owner and deployment slot. Missing approval, mismatches and RPC verification failures block new writes. The downtime-upgrade regression test passes. Migration `0005` and an explicit devnet approval must be deployed before enabling this release. Set `DEVNET_APPROVED_PROGRAM_SLOT` on the API service to the reviewed slot; migration persists that explicit approval. For later manual review use `pnpm exec tsx scripts/approve-program.ts devnet EXPECTED_SLOT OPERATOR REASON` in the target environment. This does not enable mainnet.
 - 50 concurrent browse / 10 quotes per second, sustained RPC failure/failover, and backup/restore with chain reindex: pending; the earlier eight-client read sample does not satisfy them.
 - Dated controlled webhook delivery/signature/opt-out evidence and controlled browser auth/operation recovery: pending.
 - Mainnet remains disabled pending the independent, legal and operational gates described in the README.
+
+The marketing navbar is sticky, matching the app navbar. Local Chromium checks at 1280 px and 390 px confirmed its top remains at 0 after scrolling 1500 px. Anchor offsets account for the header.

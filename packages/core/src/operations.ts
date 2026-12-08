@@ -363,7 +363,7 @@ export async function prepareOperation(
 
   const state = await readCampaignState(core, campaign, 0);
   if (input.action === "CREATE_VAULT") {
-    const paused = await isWritePaused(core, network);
+    const paused = await isWritePaused(core, network, true);
     if (paused) throw invalidState(paused, "writes_paused");
   } else {
     if (state.freshness !== "fresh" || !state.chain) throw unavailable(COPY.staleRead);

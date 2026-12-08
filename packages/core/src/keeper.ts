@@ -173,7 +173,7 @@ export async function runLaunchJob(core: Core, job: JobRow, payer: Keypair): Pro
       await setBlocked(core, campaignId, null);
       return finish({ state: "done", detail: met ? "launch window closed" : "target not reached" });
     }
-    const paused = await isWritePaused(core, network);
+    const paused = await isWritePaused(core, network, true);
     if (paused) return finish({ state: "retry", detail: paused }, 30);
 
     const attemptNo = job.attemptCount + 1;

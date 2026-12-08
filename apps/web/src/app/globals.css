@@ -28,6 +28,7 @@
     background: var(--color-canvas);
     color: var(--color-ink);
     color-scheme: dark;
+    scroll-padding-top: 7rem;
     -webkit-text-size-adjust: 100%;
   }
   body {

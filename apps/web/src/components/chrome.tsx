@@ -23,7 +23,9 @@ export function Logo() {
 
 export function MarketingHeader() {
   return (
-    <header className="relative z-20 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur"
+    >
+      <div className="relative mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
       <Logo />
       <nav aria-label="Main" className="hidden items-center gap-7 text-sm text-muted lg:flex">
         {nav.map((item) => (
@@ -53,6 +55,7 @@ export function MarketingHeader() {
           </Link>
         </nav>
       </details>
+      </div>
     </header>
   );
 }

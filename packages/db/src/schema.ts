@@ -730,3 +730,14 @@ export const starterKits = pgTable(
   },
   (t) => [uniqueIndex("starter_kits_network_wallet").on(t.network, t.wallet), index("starter_kits_ip_created").on(t.ipHash, t.createdAt)],
 );
+
+/** Explicit operator approval survives worker restarts and is never advanced by observation. */
+export const programApprovals = pgTable("program_approvals", {
+  network: text("network").primaryKey(),
+  programId: text("program_id").notNull(),
+  programOwner: text("program_owner").notNull(),
+  deploymentSlot: text("deployment_slot").notNull(),
+  approvedBy: text("approved_by").notNull(),
+  reason: text("reason").notNull(),
+  approvedAt: at("approved_at").notNull().defaultNow(),
+});
