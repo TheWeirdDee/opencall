@@ -67,7 +67,7 @@ function ConnectFirst() {
 }
 
 export function CommitForm({ campaign, position }: { campaign: CampaignDto; position: PositionDto | undefined }) {
-  const { wallet } = useWallet();
+  const { wallet, config } = useWallet();
   const op = useOperation();
   const [side, setSide] = useState<"yes" | "no" | null>(null);
   const [text, setText] = useState("");
@@ -86,7 +86,7 @@ export function CommitForm({ campaign, position }: { campaign: CampaignDto; posi
       onSubmit={async (e) => {
         e.preventDefault();
         setTouched(true);
-        if (!side || !parsed.raw || error) return;
+        if (!config || !side || !parsed.raw || error) return;
         const result = await op.run({ action: "COMMIT", campaignId: campaign.id, side, amountRaw: parsed.raw.toString() });
         if (result && ["confirmed", "finalized"].includes(result.status)) setText("");
       }}
@@ -106,7 +106,7 @@ export function CommitForm({ campaign, position }: { campaign: CampaignDto; posi
       <Notice tone="amber">{COPY.lpWarning}</Notice>
       <ConnectFirst />
       {wallet && (
-        <Button type="submit" busy={op.busy} disabled={!allowed.allowed}>
+        <Button type="submit" busy={op.busy} disabled={!config || !allowed.allowed}>
           Commit liquidity
         </Button>
       )}
@@ -126,7 +126,7 @@ const TRADE: { id: SwapDirectionName; label: string; pay: "collateral" | "yes" |
 ];
 
 export function TradeForm({ campaign, position }: { campaign: CampaignDto; position: PositionDto | undefined }) {
-  const { network, wallet } = useWallet();
+  const { network, wallet, config } = useWallet();
   const op = useOperation();
   const [direction, setDirection] = useState<SwapDirectionName>("usdcToYes");
   const [text, setText] = useState("");
@@ -140,13 +140,15 @@ export function TradeForm({ campaign, position }: { campaign: CampaignDto; posit
   const error = parsed.error ?? (parsed.raw !== null && balance !== null && parsed.raw > balance ? COPY.insufficient(formatUnits(balance), name(spec.pay)) : null);
 
   const quote = useMutation({
-    mutationFn: () =>
-      send<QuoteDto>(network, "POST", `/campaigns/${campaign.id}/quote`, {
+    mutationFn: () => {
+      if (!config) throw new Error("Collateral configuration is unavailable. Reload and try again.");
+      return send<QuoteDto>(network, "POST", `/campaigns/${campaign.id}/quote`, {
         direction,
         amountRaw: parsed.raw!.toString(),
         slippageBps: slippage,
         ...(wallet ? { wallet: wallet.address } : {}),
-      }),
+      });
+    },
   });
   const q = quote.data;
   const remaining = q ? Math.max(0, Math.round((Date.parse(q.expiresAt) - now) / 1000)) : 0;
@@ -189,7 +191,7 @@ export function TradeForm({ campaign, position }: { campaign: CampaignDto; posit
         )}
       </Field>
       {!q && (
-        <Button variant="secondary" busy={quote.isPending} disabled={!parsed.raw || !!error || !campaign.decision.actions.swap.allowed} onClick={() => quote.mutate()}>
+        <Button variant="secondary" busy={quote.isPending} disabled={!config || !parsed.raw || !!error || !campaign.decision.actions.swap.allowed} onClick={() => quote.mutate()}>
           {quote.isPending ? COPY.quoteLoading : "Get quote"}
         </Button>
       )}

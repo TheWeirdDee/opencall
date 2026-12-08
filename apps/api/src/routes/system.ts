@@ -81,7 +81,7 @@ export function systemRoutes(app: FastifyInstance, ctx: AppContext) {
       rpc,
       writesPaused: database ? await isWritePaused(ctx.core, network) : "Status unavailable.",
       // Public view: no balances, errors or addresses.
-      services: services.map(({ service, healthy, lastOk }) => ({ service, healthy, lastOk })),
+      services: services.map(({ service, healthy, lastOk, detail }) => ({ service, healthy, lastOk, release: typeof detail?.releaseSha === "string" ? detail.releaseSha : null })),
     });
   });
 

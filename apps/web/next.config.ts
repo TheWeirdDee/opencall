@@ -31,6 +31,7 @@ const security = [
 ];
 
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_WEB_RELEASE_SHA: process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.RELEASE_SHA ?? "development" },
   transpilePackages: ["@opencall/shared"],
   // Next 16.5 writes AGENTS.md into the app on `next dev`; this repo does not track it.
   agentRules: false,
@@ -41,7 +42,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: [...security, { key: "Content-Security-Policy", value: csp("'none'") }, { key: "X-Frame-Options", value: "DENY" }] },
+      { source: "/:path((?!devnet/embed/|mainnet/embed/).*)", headers: [...security, { key: "Content-Security-Policy", value: csp("'none'") }, { key: "X-Frame-Options", value: "DENY" }] },
       // Only the read-only embed may be framed by other sites.
       { source: "/:network/embed/:id", headers: [...security, { key: "Content-Security-Policy", value: csp("*") }] },
     ];

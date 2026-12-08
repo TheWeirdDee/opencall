@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FeaturedWalkthrough } from "@/components/featured-walkthrough";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { formatUnits, type ChainEventDto } from "@opencall/shared";
@@ -41,8 +42,9 @@ export default function EvidencePage() {
         }
       >
         Every row is a confirmed {network} transaction on a public OpenCall campaign, decoded from the PREDICT program&apos;s instructions and token movements. Rows marked QA come from
-        disposable test wallets operated by the OpenCall team. External rows were not submitted through OpenCall.
+        QA workspaces; showcase rows are classified separately as OpenCall team activity. External rows were not submitted through OpenCall.
       </PageHeader>
+      {network === "devnet" && <FeaturedWalkthrough />}
       <Panel className="grid gap-2 text-sm text-muted">
         <p>
           <strong className="text-ink">Method.</strong> The indexer reads each linked vault and market address, decodes PREDICT instructions, and records token deltas. Confirmed rows are

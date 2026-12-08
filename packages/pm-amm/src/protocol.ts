@@ -159,21 +159,21 @@ export class Protocol {
   }
 
   /** Startup check: cluster identity, executable program and collateral decimals. */
-  async verifyDeployment(): Promise<{ programOwner: string; programDataHash: string | null; decimals: number }> {
+  async verifyDeployment(): Promise<{ programOwner: string; programDeploySlot: string | null; decimals: number }> {
     return this.call(async (connection) => {
       const [program, mint] = await connection.getMultipleAccountsInfo([this.programId, this.mint]);
       if (!program?.executable) throw new Error("PREDICT program account is missing or not executable");
       if (!mint || mint.data.length < 82) throw new Error("Collateral mint account is missing");
       const decimals = mint.data[44];
       if (decimals !== this.config.decimals) throw new Error(`Collateral has ${decimals} decimals, expected 6`);
-      let programDataHash: string | null = null;
+      let programDeploySlot: string | null = null;
       if (program.data.length >= 36) {
         const programData = new PublicKey(program.data.subarray(4, 36));
         const info = await connection.getAccountInfo(programData, { dataSlice: { offset: 4, length: 8 } });
         // Last-deploy slot: a change here means the program was upgraded.
-        programDataHash = info ? info.data.readBigUInt64LE(0).toString() : null;
+        programDeploySlot = info ? info.data.readBigUInt64LE(0).toString() : null;
       }
-      return { programOwner: program.owner.toBase58(), programDataHash, decimals };
+      return { programOwner: program.owner.toBase58(), programDeploySlot, decimals };
     });
   }
 

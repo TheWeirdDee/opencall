@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Buffer } from "buffer";
 import bs58 from "bs58";
-import { COPY, NETWORKS, explorerTxUrl, formatUnits, type ConfigDto, type MeDto, type Network, type StarterKitDto } from "@opencall/shared";
+import { COPY, explorerTxUrl, formatUnits, type ConfigDto, type MeDto, type Network, type StarterKitDto } from "@opencall/shared";
 import { ApiError, get, send, setCsrf } from "@/lib/api";
 import { discoverWallets, loadBurner, type Available, type SigningWallet } from "@/lib/wallets";
 
@@ -279,7 +279,7 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
   return (
     <WalletContext.Provider value={value}>
       {children}
-      <KitNotice network={network} kit={kit} symbol={configQuery.data?.collateralSymbol ?? NETWORKS[network].collateralSymbol} onClose={() => setKit({ phase: "idle" })} />
+      <KitNotice network={network} kit={kit} symbol={configQuery.data?.collateralSymbol ?? "collateral (configuration unavailable)"} onClose={() => setKit({ phase: "idle" })} />
       {error && !chooserOpen && (
         <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-2 rounded-xl border border-danger/40 bg-panel p-4 text-sm shadow-2xl sm:right-6 sm:left-auto sm:mx-0">
           <p className="text-ink">{error}</p>
@@ -294,8 +294,8 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
 
 /** The collateral symbol for this deployment, for example mUSDC or tUSDC on devnet. */
 export function useUnit(): string {
-  const { network, config } = useWallet();
-  return config?.collateralSymbol ?? NETWORKS[network].collateralSymbol;
+  const { config } = useWallet();
+  return config?.collateralSymbol ?? "collateral (configuration unavailable)";
 }
 
 function KitNotice({ network, kit, symbol, onClose }: { network: Network; kit: KitState; symbol: string; onClose(): void }) {

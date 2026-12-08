@@ -118,7 +118,7 @@ export default function TryPage() {
           {starterKit ? (
             <>
               <p className="text-sm text-muted">
-                Each wallet can receive one starter kit, sent automatically when you first sign in: {formatUnits(String(starterKit.lamports), 9)} SOL for fees and {formatUnits(String(starterKit.collateralRaw))} test {unit}.
+                Each wallet can receive one starter kit, sent automatically when you first sign in: {formatUnits(String(starterKit.lamports), 9)} SOL for fees and {formatUnits(String(starterKit.collateralRaw))} {unit}.
               </p>
               <Button disabled={!me || !wallet || me.wallet !== wallet.address} busy={kit.phase === "sending"} onClick={() => claimKit().catch(() => {})}>
                 {kit.phase === "failed" ? "Retry starter kit" : "Check starter kit"}
@@ -148,7 +148,7 @@ export default function TryPage() {
                 )}
                 {fund.error && <p className="text-danger">{(fund.error as Error).message}</p>}
               </div>
-              <p className="text-xs text-faint">The PREDICT faucet allows one claim per wallet per hour and limits claims per network address.</p>
+              <p className="text-xs text-faint">{unit !== "mUSDC" && <>The PREDICT faucet funds upstream mUSDC, a different mint from this deployment&apos;s {unit}. Use the starter kit for this campaign&apos;s collateral. </>}The PREDICT faucet allows one claim per wallet per hour and limits claims per network address.</p>
             </>
           )}
         </Panel>

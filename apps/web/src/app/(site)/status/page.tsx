@@ -12,7 +12,7 @@ interface Status {
   database: boolean;
   rpc: { healthy: boolean; slot: number | null };
   writesPaused: string | null;
-  services: { service: string; healthy: boolean; lastOk: string | null }[];
+  services: { service: string; healthy: boolean; lastOk: string | null; release?: string | null }[];
 }
 
 function Row({ label, ok, detail }: { label: string; ok: boolean | null; detail?: string }) {
@@ -22,7 +22,7 @@ function Row({ label, ok, detail }: { label: string; ok: boolean | null; detail?
       <dd className="flex items-center gap-2">
         <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${ok === null ? "bg-faint" : ok ? "bg-lime" : "bg-danger"}`} />
         <span className={ok === false ? "text-danger" : "text-muted"}>{ok === null ? "Unknown" : ok ? "Operational" : "Degraded"}</span>
-        {detail && <span className="text-faint">· {detail}</span>}
+        {detail && <span className="break-all text-faint">· {detail}</span>}
       </dd>
     </div>
   );
@@ -38,6 +38,7 @@ export default async function StatusPage() {
         <h1 className="font-display text-5xl tracking-tight">Status</h1>
         <p className="text-muted">Live checks made when this page loaded, at {checkedAt} UTC. No history or uptime figures are claimed.</p>
       </header>
+      <p className="break-all text-sm text-muted">Web release: {process.env.NEXT_PUBLIC_WEB_RELEASE_SHA ?? "unknown"}</p>
       {networks.map((network, i) => {
         const s = results[i];
         return (
@@ -51,11 +52,11 @@ export default async function StatusPage() {
               </dl>
             ) : (
               <dl>
-                <Row label="OpenCall API" ok={true} detail={`release ${s.release.slice(0, 7)}`} />
+                <Row label="OpenCall API" ok={true} detail={`release ${s.release}`} />
                 <Row label="Database" ok={s.database} />
                 <Row label="Solana RPC" ok={s.rpc.healthy} detail={s.rpc.slot ? `slot ${s.rpc.slot}` : undefined} />
                 {s.services.map((svc) => (
-                  <Row key={svc.service} label={svc.service[0].toUpperCase() + svc.service.slice(1)} ok={svc.healthy} detail={svc.lastOk ? `last success ${svc.lastOk.replace("T", " ").slice(0, 19)} UTC` : "no heartbeat yet"} />
+                  <Row key={svc.service} label={svc.service[0].toUpperCase() + svc.service.slice(1)} ok={svc.healthy} detail={svc.release ? `release ${svc.release}` : svc.lastOk ? `revision unknown; last success ${svc.lastOk.replace("T", " ").slice(0, 19)} UTC` : "revision unknown; no heartbeat yet"} />
                 ))}
                 <Row
                   label="New transactions"

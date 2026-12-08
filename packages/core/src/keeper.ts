@@ -239,7 +239,7 @@ export async function heartbeat(
     service,
     lastOk: ok ? new Date() : undefined,
     lastError: error,
-    detail,
+    detail: { ...detail, releaseSha: core.releaseSha },
     checkedAt: new Date(),
   };
   await core.db

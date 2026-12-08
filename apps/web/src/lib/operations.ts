@@ -64,7 +64,7 @@ export function messageFor(operation: OperationDto): string {
 }
 
 export function useOperation() {
-  const { network, wallet, ensureSession } = useWallet();
+  const { network, wallet, ensureSession, config } = useWallet();
   const queryClient = useQueryClient();
   const [state, setState] = useState<OperationState>({ phase: "idle", message: null, operation: null, prepared: null });
   const busy = useRef(false);
@@ -107,6 +107,7 @@ export function useOperation() {
       if (busy.current) return null;
       busy.current = true;
       try {
+        if (!config) throw new Error("Collateral configuration is unavailable. Reload and try again.");
         await ensureSession();
         if (!wallet) throw new Error(COPY.connect);
         setState({ phase: "preparing", message: "Preparing and simulating the transaction.", operation: null, prepared: null });
@@ -154,7 +155,7 @@ export function useOperation() {
         busy.current = false;
       }
     },
-    [ensureSession, follow, network, wallet],
+    [ensureSession, follow, network, wallet, config],
   );
 
   const reset = useCallback(() => setState({ phase: "idle", message: null, operation: null, prepared: null }), []);

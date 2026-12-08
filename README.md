@@ -26,7 +26,7 @@ To try the operator side, use **Create a community** on the home page. From ther
 
 A community with an audience has questions it wants to trade on, but a question is not a funded market. Operators collect suggestions in chats and polls, then either list the market somewhere else or provide all the opening liquidity themselves. A thin market makes trading expensive and discourages participation. Requesting, funding, sharing, trading and settling usually happen in different places.
 
-Most markets stay small. A [CNBC analysis](https://longbridge.com/en/news/291550906) reports that about 70% of closed Polymarket markets in its sample had under $10,000 in volume. [Polymarket](https://help.polymarket.com/en/articles/13364541-how-are-markets-created) and [Kalshi](https://help.kalshi.com/en/articles/13823833-suggesting-a-new-market) both take market suggestions rather than open listings, so "request a market" is already a familiar step. OpenCall turns that request into a funded market that the community owns.
+Most markets stay small. A [CNBC analysis](https://longbridge.com/en/news/291550906) reports that about 70% of closed Polymarket markets in its sample had under $10,000 in volume. [Polymarket](https://help.polymarket.com/en/articles/13364541-how-are-markets-created) and [Kalshi](https://help.kalshi.com/en/articles/13823833-suggesting-a-new-market) both take market suggestions rather than open listings, so "request a market" is already a familiar step. OpenCall turns that request into a funded market whose contributors can claim liquidity positions.
 
 **Who it is for:** community leads (Discord servers, newsletters, DAOs, clubs) who want branded markets for their audience; members who want a market nobody has listed; analysts who want verifiable on-chain records.
 
@@ -59,6 +59,8 @@ OpenCall does not deploy its own on-chain program.
 
 ## Evidence
 
+Start with the [featured public walkthrough](https://opencall-app.vercel.app/devnet/evidence): one QA campaign, its signed brief, two deposits, keeper launch, trade and settlement. The refund is a separate campaign. [Operator pilot guide and sample questions](docs/operator-pilot.md). [Release acceptance and recording script](docs/submission-release.md).
+
 - **Full lifecycle on devnet.** Create vault, commit on both sides, keeper launch, LP claim, all six swap directions, LP deposit and withdrawal, pair redemption, transferred-token discovery, an underfunded refund, authority resolution, winnings and residual claims. Run by `pnpm test:devnet` and recorded with Explorer links in [docs/devnet-verification.md](docs/devnet-verification.md).
 - **On the live deployment:** an earlier QA run's resolved and refunded campaigns, labelled QA, and the team-run showcase campaigns, labelled as run by the OpenCall team. The landing page and `/stats` report community, team and QA activity separately.
 - **Fee check.** Decoded swaps show the 2% fee on the collateral leg, split equally between the PREDICT DAO and the market creator. Direct YES/NO swaps pay no collateral fee.
@@ -72,7 +74,7 @@ OpenCall does not deploy its own on-chain program.
 | Unit | `pnpm test:unit` | 41 | Units and rounding, brief canonicalization, lifecycle rules (property-based), quote math, transaction verification, SSRF checks, decoding of recorded devnet transactions |
 | Database | `pnpm test:db` | 34 | Auth, communities, requests, briefs, pagination, analytics, operation reconciliation, keeper job leases, webhook retry and dead-letter |
 | Security | `pnpm test:security` | 30 + secret scan | CSRF and origin, cross-network sessions, tenant isolation, roles, invitations, uploads, CSV injection, starter-kit abuse limits per visitor address |
-| Browser | `pnpm test:e2e` | 7 per viewport | Public routes, test-wallet sign-in, error states, axe accessibility checks (desktop and mobile); one skips when no campaign exists |
+| Browser | `pnpm test:e2e` | 10 per viewport | Public routes, test-wallet sign-in, error states, axe accessibility, delayed/failed collateral configuration and embed headers (desktop and mobile); one skips when no campaign exists |
 | Devnet | `pnpm test:devnet` | full lifecycle | Real transactions on devnet; see above |
 
 CI runs lint, typecheck, unit, database, security, the production build and the browser suite on every push.
@@ -80,7 +82,7 @@ CI runs lint, typecheck, unit, database, security, the production build and the 
 ## Known limitations
 
 - **Resolution is centralised.** The authority wallet named in the brief resolves the market. PREDICT has no dispute process; the signed brief is a public commitment, not something the program enforces.
-- **Upstream risk.** PREDICT's program has a single upgrade authority and no third-party audit. OpenCall pauses new writes automatically if the program changes.
+- **Upstream risk.** PREDICT's program has a single upgrade authority and no third-party audit. The running indexer pauses new writes if the program deployment slot changes. The baseline is process-local: an upgrade during downtime can be missed; persisted operator approval remains a mainnet blocker.
 - **Test token.** The live deployment uses an OpenCall test token (tUSDC, mint `2tbPE7oL8RxS1gK6J8sRHaAicepHBDKgK2rpAfPJg9XW`), not PREDICT's mUSDC. The PREDICT faucet hit its global daily cap during the build, and the starter kit needs a mint OpenCall controls. The program, fees and lifecycle are the same; wallets funded from the PREDICT faucet need tUSDC to take part. Set `DEVNET_COLLATERAL_MINT` to use mUSDC instead.
 - **Liquidity deposits** can exceed Solana's compute limit on some pools ([upstream issue #12](https://github.com/sparkfun-labs/pm-amm/issues/12)). OpenCall simulates first and shows the limit instead of failing on-chain.
 - **Infrastructure.** The deployment uses the public devnet RPC endpoint. No backup-restore drill has been run yet.

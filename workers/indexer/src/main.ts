@@ -30,7 +30,7 @@ const ACTIVE = ["unverified", "funding", "target_met", "eligible", "launch_pendi
 async function checkProgram(network: Network) {
   const deployment = await core.protocol(network).verifyDeployment();
   const previous = programDeploySlot.get(network);
-  if (previous && deployment.programDataHash !== previous) {
+  if (previous && deployment.programDeploySlot !== previous) {
     // The program was upgraded while we were running: stop new writes until someone looks.
     await core.db
       .insert(schema.writePolicies)
@@ -39,9 +39,9 @@ async function checkProgram(network: Network) {
         target: schema.writePolicies.network,
         set: { paused: true, reason: "The on-chain program changed. New transactions are paused pending review.", updatedBy: "indexer", updatedAt: new Date() },
       });
-    core.log.error({ network, from: previous, to: deployment.programDataHash }, "ALERT program changed, writes paused");
+    core.log.error({ network, from: previous, to: deployment.programDeploySlot }, "ALERT program changed, writes paused");
   }
-  programDeploySlot.set(network, deployment.programDataHash);
+  programDeploySlot.set(network, deployment.programDeploySlot);
 }
 
 async function tick(network: Network) {
