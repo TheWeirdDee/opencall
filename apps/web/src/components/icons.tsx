@@ -84,6 +84,12 @@ export const Bell = (p: SVGProps<SVGSVGElement>) => (
 );
 
 /** The OpenCall mark: a call-out bubble resolving into two outcomes. */
+export const SignOut = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M10 5H6a1 1 0 00-1 1v12a1 1 0 001 1h4M15 8l4 4-4 4M19 12H9" />
+  </svg>
+);
+
 export function Mark({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">

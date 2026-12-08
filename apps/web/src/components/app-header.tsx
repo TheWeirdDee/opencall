@@ -9,7 +9,7 @@ import { get } from "@/lib/api";
 import { short } from "@/lib/format";
 import { burnerExists } from "@/lib/wallets";
 import { Logo } from "./chrome";
-import { Bell, Menu } from "./icons";
+import { Bell, Menu, SignOut } from "./icons";
 import { useWallet } from "./providers";
 import { Badge, Button, Dialog, Notice, cx } from "./ui";
 
@@ -24,7 +24,7 @@ export function NetworkBanner() {
 }
 
 export function AppHeader() {
-  const { network, me } = useWallet();
+  const { network, me, wallet, disconnect } = useWallet();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const unread = useQuery({
@@ -70,6 +70,7 @@ export function AppHeader() {
             </Link>
           )}
           <WalletButton />
+          <SignOutButton />
           <button type="button" className="grid min-h-11 min-w-11 place-items-center rounded-md border border-line lg:hidden" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="mobile-nav">
             <Menu />
             <span className="sr-only">Menu</span>
@@ -83,6 +84,19 @@ export function AppHeader() {
               {link.label}
             </Link>
           ))}
+          {wallet && (
+            <button
+              type="button"
+              className="flex items-center gap-2 rounded-xl px-3 py-3 text-left text-ink hover:bg-raised sm:hidden"
+              onClick={() => {
+                setOpen(false);
+                void disconnect();
+              }}
+            >
+              <SignOut width={18} height={18} />
+              Sign out
+            </button>
+          )}
         </nav>
       )}
       <WalletChooser />
@@ -101,17 +115,39 @@ export function WalletButton() {
   }
   if (!me || me.wallet !== wallet.address) {
     return (
-      <Button variant="secondary" busy={signingIn} onClick={() => ensureSession().catch(() => {})}>
+      <Button variant="secondary" busy={signingIn} onClick={() => ensureSession().catch(() => {})} title={`${wallet.name}: ${wallet.address}`}>
         Verify {short(wallet.address)}
       </Button>
     );
   }
   return (
-    <Link href={`/${useWallet().network}/settings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm text-ink hover:bg-raised" title={wallet.address}>
+    <Link href={`/${useWallet().network}/settings`} className="inline-flex min-h-11 items-center gap-2 rounded-md border border-line px-4 text-sm text-ink hover:bg-raised" title={`${wallet.name}: ${wallet.address}`}>
       <span className="h-2 w-2 rounded-full bg-lime" aria-hidden />
       <span className="font-mono">{short(wallet.address)}</span>
       <span className="sr-only">connected. Open settings</span>
     </Link>
+  );
+}
+
+/** Ends the session and forgets the wallet in this browser. A test wallet's key is kept. */
+export function SignOutButton() {
+  const { wallet, disconnect } = useWallet();
+  const [busy, setBusy] = useState(false);
+  if (!wallet) return null;
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        disconnect().finally(() => setBusy(false));
+      }}
+      className="hidden min-h-11 min-w-11 place-items-center rounded-md border border-line text-muted hover:bg-raised hover:text-ink disabled:opacity-50 sm:grid"
+      title="Sign out"
+    >
+      <SignOut width={18} height={18} />
+      <span className="sr-only">Sign out</span>
+    </button>
   );
 }
 

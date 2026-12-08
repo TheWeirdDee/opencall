@@ -40,6 +40,24 @@ export type KitState =
 
 const WalletContext = createContext<WalletState | null>(null);
 const LAST_WALLET = "opencall:last-wallet";
+// A wallet that shows no request (a closed popup, a locked extension) must not leave sign-in spinning.
+const SIGN_TIMEOUT_MS = 90_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
 
 export function useWallet(): WalletState {
   const value = useContext(WalletContext);
@@ -99,6 +117,34 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
 
   useEffect(() => discoverWallets(network, setAvailable), [network]);
 
+  /** Drop the server session and every query that belonged to the previous account. */
+  const clearAccount = useCallback(async () => {
+    await send(network, "POST", "/auth/logout").catch(() => {});
+    setCsrf("");
+    queryClient.setQueryData(["me", network], null);
+    await queryClient.cancelQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
+    setKit({ phase: "idle" });
+  }, [network, queryClient]);
+
+  // Follow account switches made inside the wallet. The session belonged to the old address, so it
+  // ends, and the new address has to verify before it can act.
+  useEffect(() => {
+    if (!wallet?.onAccountChange) return;
+    return wallet.onAccountChange((next) => {
+      setError(null);
+      setWallet(next);
+      if (!next) localStorage.removeItem(LAST_WALLET);
+      void clearAccount();
+    });
+  }, [wallet, clearAccount]);
+
+  // A starter-kit result describes one wallet; never show it for another.
+  const address = wallet?.address;
+  useEffect(() => {
+    setKit({ phase: "idle" });
+  }, [address]);
+
   // Restore the last wallet without prompting: the test wallet directly, others only silently.
   useEffect(() => {
     if (restored.current) return;
@@ -128,7 +174,21 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
           wallet: signer.address,
           origin: window.location.origin,
         });
-        const signature = await signer.signMessage(new TextEncoder().encode(challenge.message));
+        const message = new TextEncoder().encode(challenge.message);
+        const ask = (w: SigningWallet) =>
+          withTimeout(w.signMessage(message), SIGN_TIMEOUT_MS, "Your wallet did not answer. Open the wallet, approve or reject the pending request, then try again.");
+        let signature: Uint8Array;
+        try {
+          signature = await ask(signer);
+        } catch (e) {
+          // A wallet restored silently on page load may need to be connected again before it signs.
+          const option = signer.kind === "standard" ? available.find((a) => a.id === signer.id) : undefined;
+          if (declined(e) || !option) throw e;
+          const fresh = await option.connect(false);
+          setWallet(fresh);
+          if (fresh.address !== signer.address) throw new Error("Your wallet switched to another account. Check the address and verify again.");
+          signature = await ask(fresh);
+        }
         const verified = await send<{ csrfToken: string }>(network, "POST", "/auth/verify", {
           challengeId: challenge.challengeId,
           wallet: signer.address,
@@ -152,7 +212,7 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
         setSigningIn(false);
       }
     },
-    [network, queryClient, claimKit],
+    [network, queryClient, claimKit, available],
   );
 
   const connect = useCallback(
@@ -179,16 +239,12 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
   );
 
   const disconnect = useCallback(async () => {
-    await send(network, "POST", "/auth/logout").catch(() => {});
     await wallet?.disconnect().catch(() => {});
     setWallet(null);
-    setCsrf("");
+    setError(null);
     localStorage.removeItem(LAST_WALLET);
-    queryClient.setQueryData(["me", network], null);
-    await queryClient.cancelQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
-    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "config" });
-    setKit({ phase: "idle" });
-  }, [network, queryClient, wallet]);
+    await clearAccount();
+  }, [wallet, clearAccount]);
 
   const ensureSession = useCallback(async () => {
     if (!wallet) {
@@ -224,6 +280,14 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
     <WalletContext.Provider value={value}>
       {children}
       <KitNotice network={network} kit={kit} symbol={configQuery.data?.collateralSymbol ?? NETWORKS[network].collateralSymbol} onClose={() => setKit({ phase: "idle" })} />
+      {error && !chooserOpen && (
+        <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-2 rounded-xl border border-danger/40 bg-panel p-4 text-sm shadow-2xl sm:right-6 sm:left-auto sm:mx-0">
+          <p className="text-ink">{error}</p>
+          <button type="button" className="justify-self-end rounded-md px-2 py-1 text-muted hover:text-ink" onClick={() => setError(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
     </WalletContext.Provider>
   );
 }

@@ -19,6 +19,11 @@ export interface SigningWallet {
   /** Present when the wallet only signs and submits itself. */
   signAndSend?(transaction: Uint8Array): Promise<string>;
   disconnect(): Promise<void>;
+  /**
+   * Called when the user switches account inside the wallet: with the newly selected account, or
+   * null when the wallet no longer shares one. Returns an unsubscribe function.
+   */
+  onAccountChange?(listener: (next: SigningWallet | null) => void): () => void;
 }
 
 export interface Available {
@@ -48,6 +53,12 @@ interface SignAndSendFeature {
 interface DisconnectFeature {
   disconnect(): Promise<void>;
 }
+interface EventsFeature {
+  on(event: "change", listener: (properties: { accounts?: readonly WalletAccount[] }) => void): () => void;
+}
+
+const accountFor = (accounts: readonly WalletAccount[], network: Network) =>
+  accounts.find((a) => a.chains.length === 0 || a.chains.includes(chainOf(network)));
 
 const feature = <T>(wallet: Wallet, name: string): Feature<T> => (wallet.features as Record<string, unknown>)[name] as T | undefined;
 
@@ -90,6 +101,16 @@ function adapt(wallet: Wallet, account: WalletAccount, network: Network): Signin
     async disconnect() {
       await feature<DisconnectFeature>(wallet, "standard:disconnect")?.disconnect();
     },
+    onAccountChange(listener) {
+      const events = feature<EventsFeature>(wallet, "standard:events");
+      if (!events) return () => {};
+      return events.on("change", ({ accounts }) => {
+        if (!accounts) return;
+        const next = accountFor(accounts, network);
+        if (next?.address === account.address) return;
+        listener(next ? adapt(wallet, next, network) : null);
+      });
+    },
   };
 }
 
@@ -105,7 +126,7 @@ export function discoverWallets(network: Network, onChange: (wallets: Available[
           icon: wallet.icon,
           async connect(silent = false) {
             const { accounts } = await feature<ConnectFeature>(wallet, "standard:connect")!.connect({ silent });
-            const account = accounts.find((a) => a.chains.length === 0 || a.chains.includes(chainOf(network)));
+            const account = accountFor(accounts, network);
             if (!account) throw new Error(`The wallet did not share an account for ${network}.`);
             return adapt(wallet, account, network);
           },

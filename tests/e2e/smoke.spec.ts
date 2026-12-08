@@ -35,6 +35,23 @@ test("test-wallet onboarding reaches a verified session", async ({ page }) => {
   }
 });
 
+test("signing out ends the session and forgets the wallet", async ({ page }) => {
+  await page.goto("/devnet/try");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Create test wallet", exact: true }).click();
+  await expect(page.getByText("Verified.", { exact: true })).toBeVisible({ timeout: 30_000 });
+  if ((page.viewportSize()?.width ?? 1280) < 640) {
+    await page.getByRole("button", { name: "Menu" }).click();
+  }
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Connect wallet", exact: true })).toBeVisible();
+  const me = await page.request.get("/api/v1/devnet/me");
+  expect(me.status()).toBe(401);
+  // The test wallet's key stays in this browser, so the same wallet can be used again.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Use my test wallet", exact: true })).toBeVisible();
+});
+
 test("public pages meet automated accessibility checks", async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
