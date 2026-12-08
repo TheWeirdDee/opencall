@@ -16,7 +16,7 @@ interface Balances {
 }
 
 export default function TryPage() {
-  const { network, wallet, connect, setChooserOpen, me, ensureSession, config, kit, claimKit } = useWallet();
+  const { network, wallet, connect, setChooserOpen, me, ensureSession, config, configStatus, retryConfig, kit, claimKit } = useWallet();
   const unit = useUnit();
   const starterKit = config?.starterKit ?? null;
   const queryClient = useQueryClient();
@@ -115,7 +115,16 @@ export default function TryPage() {
               Test balance: {formatUnits(balances.data.collateralRaw)} {unit}. Test tokens have no monetary value. You also have {formatUnits(balances.data.solLamports, 9)} SOL for fees.
             </p>
           )}
-          {starterKit ? (
+          {configStatus === "loading" ? (
+            <p className="text-sm text-muted">Loading test token details…</p>
+          ) : configStatus === "failed" ? (
+            <>
+              <Notice tone="danger">Test token details could not be loaded.</Notice>
+              <Button variant="secondary" onClick={retryConfig}>
+                Try again
+              </Button>
+            </>
+          ) : starterKit ? (
             <>
               <p className="text-sm text-muted">
                 Each wallet can receive one starter kit, sent automatically when you first sign in: {formatUnits(String(starterKit.lamports), 9)} SOL for fees and {formatUnits(String(starterKit.collateralRaw))} {unit}.

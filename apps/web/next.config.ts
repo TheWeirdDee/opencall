@@ -31,7 +31,7 @@ const security = [
 ];
 
 const nextConfig: NextConfig = {
-  env: { NEXT_PUBLIC_WEB_RELEASE_SHA: process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.RELEASE_SHA ?? "development" },
+  env: { NEXT_PUBLIC_WEB_RELEASE_SHA: process.env.VERCEL_GIT_COMMIT_SHA || process.env.RELEASE_SHA || "" },
   transpilePackages: ["@opencall/shared"],
   // Next 16.5 writes AGENTS.md into the app on `next dev`; this repo does not track it.
   agentRules: false,

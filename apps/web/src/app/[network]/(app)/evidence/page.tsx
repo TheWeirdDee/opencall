@@ -42,7 +42,7 @@ export default function EvidencePage() {
         }
       >
         Every row is a confirmed {network} transaction on a public OpenCall campaign, decoded from the PREDICT program&apos;s instructions and token movements. Rows marked QA come from
-        QA workspaces; showcase rows are classified separately as OpenCall team activity. External rows were not submitted through OpenCall.
+        QA workspaces; showcase rows are classified separately as OpenCall team activity. Rows marked &ldquo;Submitted outside OpenCall&rdquo; were signed without an OpenCall operation record; they are not evidence of outside users. Launches are permissionless and usually sent by OpenCall&apos;s keeper.
       </PageHeader>
       {network === "devnet" && <FeaturedWalkthrough />}
       <Panel className="grid gap-2 text-sm text-muted">
@@ -111,7 +111,7 @@ export default function EvidencePage() {
                     <span className="ml-2 inline-flex gap-1">
                       {r.classification === "qa" && <Badge tone="amber">QA</Badge>}
                       {r.classification === "staff" && <Badge tone="amber">OpenCall team</Badge>}
-                      {!r.attributed && <Badge>external</Badge>}
+                      {!r.attributed && <Badge>{r.type === "launch" ? "Permissionless launch" : "Submitted outside OpenCall"}</Badge>}
                     </span>
                   </td>
                   <td className="max-w-64 truncate px-4 py-3 text-muted" title={r.question ?? ""}>

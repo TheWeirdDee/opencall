@@ -1,6 +1,6 @@
 // Campaign drafts, signed briefs, publication and public campaign reads.
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { and, asc, desc, eq, gte, ilike, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, ne, or, type SQL } from "drizzle-orm";
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import {
@@ -122,6 +122,7 @@ export function campaignRoutes(app: FastifyInstance, ctx: AppContext) {
         state: z.string().max(200).optional(),
         cursor: cursorParam,
         limit: z.coerce.number().int().min(1).max(100).default(20),
+        qa: z.enum(["include"]).optional(),
       }),
       req.query,
     );
@@ -129,6 +130,8 @@ export function campaignRoutes(app: FastifyInstance, ctx: AppContext) {
     const operator = workspaceId ? !!(await roleIn(ctx, workspaceId, session?.walletId)) : false;
     const filters: (SQL | undefined)[] = [eq(schema.campaigns.network, network)];
     if (workspaceId) filters.push(eq(schema.campaigns.workspaceId, workspaceId));
+    // Automated QA runs stay reachable by link and in their own community, but not in public discovery.
+    else if (query.qa !== "include") filters.push(ne(schema.workspaces.classification, "qa"));
     if (!operator) {
       filters.push(inArray(schema.campaigns.publication, PUBLIC_STATES), eq(schema.campaigns.hidden, false));
     }

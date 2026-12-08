@@ -187,7 +187,11 @@ export function CampaignManager({ slug, id }: { slug: string; id: string }) {
       }
       return send<{ hash: string }>(network, "POST", `/campaigns/${id}/brief/sign`, { brief: preview!.brief, signature: bs58.encode(signature) });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["campaign", network, id] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["campaign", network, id] });
+      // Move the operator on to the next step instead of leaving them at a button that still looks active.
+      setTimeout(() => document.getElementById("create-vault")?.scrollIntoView({ behavior: "smooth", block: "start" }), 100);
+    },
   });
 
   const publish = async () => {
@@ -403,20 +407,28 @@ export function CampaignManager({ slug, id }: { slug: string; id: string }) {
             <summary className="cursor-pointer text-muted">Exact message your wallet will show</summary>
             <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-canvas p-3 text-xs">{preview.message}</pre>
           </details>
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-            I have read the rules. Signing records them publicly. The on-chain program does not enforce them, and I alone will resolve this market.
-          </label>
-          {sign.error && <Notice tone="danger">{(sign.error as Error).message}</Notice>}
-          {wallet && wallet.address !== preview.brief.authority && <Notice tone="amber">The connected wallet is not the authority named in this brief.</Notice>}
-          <Button disabled={!confirmed || !wallet} busy={sign.isPending} onClick={() => sign.mutate()} className="justify-self-start">
-            Sign brief
-          </Button>
+          {c.publication !== "draft" && c.briefHash === preview.hash ? (
+            <Notice tone="lime" title="Brief signed">
+              Next step: create the PREDICT vault below. Change a field and review the brief again only if you need different rules.
+            </Notice>
+          ) : (
+            <>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+                I have read the rules. Signing records them publicly. The on-chain program does not enforce them, and I alone will resolve this market.
+              </label>
+              {sign.error && <Notice tone="danger">{(sign.error as Error).message}</Notice>}
+              {wallet && wallet.address !== preview.brief.authority && <Notice tone="amber">The connected wallet is not the authority named in this brief.</Notice>}
+              <Button disabled={!confirmed || !wallet || sign.isSuccess} busy={sign.isPending} onClick={() => sign.mutate()} className="justify-self-start">
+                Sign brief
+              </Button>
+            </>
+          )}
         </Panel>
       )}
 
       {c.publication === "signed" && (
-        <Panel className="grid gap-4">
+        <Panel id="create-vault" className="grid scroll-mt-28 gap-4">
           <h2 className="text-lg font-medium">Create the PREDICT vault</h2>
           <p className="text-sm text-muted">
             The authority wallet signs one transaction that creates the vault on {network} with the brief hash in its memo. Commitments open immediately. Brief {c.briefHash?.slice(0, 12)}…, version {c.briefVersion}.

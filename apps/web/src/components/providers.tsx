@@ -27,6 +27,9 @@ interface WalletState {
   chooserOpen: boolean;
   setChooserOpen(open: boolean): void;
   config: ConfigDto | null;
+  /** Whether the deployment configuration is still loading, loaded, or could not be loaded. */
+  configStatus: "loading" | "ready" | "failed";
+  retryConfig(): void;
   /** The devnet starter kit for the signed-in wallet, when the deployment offers one. */
   kit: KitState;
   claimKit(): Promise<StarterKitDto | null>;
@@ -271,15 +274,17 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
       chooserOpen,
       setChooserOpen,
       config: configQuery.data ?? null,
+      configStatus: configQuery.data ? "ready" : configQuery.isError ? "failed" : "loading",
+      retryConfig: () => void configQuery.refetch(),
       kit,
       claimKit,
     }),
-    [network, wallet, available, meQuery.data, meQuery.isLoading, signingIn, error, connect, disconnect, ensureSession, chooserOpen, configQuery.data, kit, claimKit],
+    [network, wallet, available, meQuery.data, meQuery.isLoading, signingIn, error, connect, disconnect, ensureSession, chooserOpen, configQuery.data, configQuery.isError, configQuery.refetch, kit, claimKit],
   );
   return (
     <WalletContext.Provider value={value}>
       {children}
-      <KitNotice network={network} kit={kit} symbol={configQuery.data?.collateralSymbol ?? "collateral (configuration unavailable)"} onClose={() => setKit({ phase: "idle" })} />
+      <KitNotice network={network} kit={kit} symbol={configQuery.data?.collateralSymbol ?? "test tokens"} onClose={() => setKit({ phase: "idle" })} />
       {error && !chooserOpen && (
         <div role="alert" className="fixed inset-x-4 bottom-4 z-50 mx-auto grid max-w-sm gap-2 rounded-xl border border-danger/40 bg-panel p-4 text-sm shadow-2xl sm:right-6 sm:left-auto sm:mx-0">
           <p className="text-ink">{error}</p>
@@ -294,8 +299,10 @@ function WalletProvider({ network, children }: { network: Network; children: Rea
 
 /** The collateral symbol for this deployment, for example mUSDC or tUSDC on devnet. */
 export function useUnit(): string {
-  const { config } = useWallet();
-  return config?.collateralSymbol ?? "collateral (configuration unavailable)";
+  const { config, configStatus } = useWallet();
+  if (config) return config.collateralSymbol;
+  // While loading, say nothing alarming; only a failed request is reported as unavailable.
+  return configStatus === "failed" ? "collateral (configuration unavailable)" : "…";
 }
 
 function KitNotice({ network, kit, symbol, onClose }: { network: Network; kit: KitState; symbol: string; onClose(): void }) {

@@ -6,6 +6,9 @@ import { serverGet } from "@/lib/api";
 export const metadata: Metadata = pageMeta("Status", "Live checks of the OpenCall API, database, Solana RPC and background services.", "/status");
 export const dynamic = "force-dynamic";
 
+// The commit this web build came from: set by the deploy command (RELEASE_SHA) or by Vercel's Git builds.
+const WEB_SHA = /^[0-9a-f]{7,40}$/.test(process.env.NEXT_PUBLIC_WEB_RELEASE_SHA ?? "") ? process.env.NEXT_PUBLIC_WEB_RELEASE_SHA! : "";
+
 interface Status {
   network: Network;
   release: string;
@@ -15,13 +18,13 @@ interface Status {
   services: { service: string; healthy: boolean; lastOk: string | null; release?: string | null }[];
 }
 
-function Row({ label, ok, detail }: { label: string; ok: boolean | null; detail?: string }) {
+function Row({ label, ok, detail }: { label: string; ok: boolean | null | "disabled"; detail?: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-3 text-sm">
       <dt>{label}</dt>
       <dd className="flex items-center gap-2">
-        <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${ok === null ? "bg-faint" : ok ? "bg-lime" : "bg-danger"}`} />
-        <span className={ok === false ? "text-danger" : "text-muted"}>{ok === null ? "Unknown" : ok ? "Operational" : "Degraded"}</span>
+        <span aria-hidden className={`h-2.5 w-2.5 rounded-full ${ok === null || ok === "disabled" ? "bg-faint" : ok ? "bg-lime" : "bg-danger"}`} />
+        <span className={ok === false ? "text-danger" : "text-muted"}>{ok === "disabled" ? "Disabled" : ok === null ? "Unknown" : ok ? "Operational" : "Degraded"}</span>
         {detail && <span className="break-all text-faint">· {detail}</span>}
       </dd>
     </div>
@@ -38,7 +41,16 @@ export default async function StatusPage() {
         <h1 className="font-display text-5xl tracking-tight">Status</h1>
         <p className="text-muted">Live checks made when this page loaded, at {checkedAt} UTC. No history or uptime figures are claimed.</p>
       </header>
-      <p className="break-all text-sm text-muted">Web release: {process.env.NEXT_PUBLIC_WEB_RELEASE_SHA ?? "unknown"}</p>
+      <p className="break-all text-sm text-muted">
+        Web release:{" "}
+        {WEB_SHA ? (
+          <a className="font-mono underline" href={`https://github.com/TheWeirdDee/opencall/commit/${WEB_SHA}`} target="_blank" rel="noopener noreferrer">
+            {WEB_SHA.slice(0, 7)}
+          </a>
+        ) : (
+          "not recorded for this build"
+        )}
+      </p>
       {networks.map((network, i) => {
         const s = results[i];
         return (
@@ -60,7 +72,7 @@ export default async function StatusPage() {
                 ))}
                 <Row
                   label="New transactions"
-                  ok={network === "mainnet" ? null : !s.writesPaused}
+                  ok={network === "mainnet" ? "disabled" : !s.writesPaused}
                   detail={network === "mainnet" ? "Disabled by configuration" : typeof s.writesPaused === "string" ? s.writesPaused : s.writesPaused ? "Paused by operators" : "Accepted"}
                 />
               </dl>

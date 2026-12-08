@@ -5,7 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { COPY, explorerTxUrl, formatUnits, sharesToDecimalString, type CampaignSummaryDto, type Decision, type PositionDto } from "@opencall/shared";
 import { useUnit, useWallet } from "@/components/providers";
-import { Button, Empty, ErrorState, Loading, PageHeader, StateBadge, Tabs, Notice } from "@/components/ui";
+import { Button, Empty, ErrorState, LinkButton, Loading, PageHeader, StateBadge, Tabs, Notice } from "@/components/ui";
 import { request } from "@/lib/api";
 import { local } from "@/lib/format";
 
@@ -21,7 +21,7 @@ type Tab = "commitments" | "lp" | "outcomes" | "claims" | "history";
 
 export default function PortfolioPage() {
   const { network, me, setChooserOpen } = useWallet();
-  const [tab, setTab] = useState<Tab>("commitments");
+  const [chosen, setChosen] = useState<Tab | null>(null);
   const unit = useUnit();
   const query = useInfiniteQuery({
     queryKey: ["private", "portfolio", network, me?.wallet],
@@ -41,7 +41,7 @@ export default function PortfolioPage() {
   }
   const rows = query.data?.pages.flatMap((page) => page.data.positions) ?? [];
   const history = query.data?.pages[0]?.data.history ?? [];
-  const filtered = rows.filter(({ position, actions, winningSide }) => {
+  const inTab = (tab: Tab, { position, actions, winningSide }: (typeof rows)[number]) => {
     if (!position) return tab === "commitments";
     if (tab === "commitments") return !!position.commit;
     if (tab === "lp") return !!position.lp;
@@ -54,7 +54,21 @@ export default function PortfolioPage() {
         (actions.claimResiduals.allowed && position.lp && (BigInt(position.lp.pendingYesRaw) > 0n || BigInt(position.lp.pendingNoRaw) > 0n));
     }
     return false;
-  });
+  };
+  const count = (t: Tab) => (t === "history" ? history.length : rows.filter((r) => inTab(t, r)).length);
+  // Open the first tab that has something in it, until the visitor picks one, so a trade is never
+  // hidden behind an empty Commitments tab.
+  const order: Tab[] = ["commitments", "lp", "outcomes", "claims", "history"];
+  const tab = chosen ?? (query.data ? (order.find((t) => count(t) > 0) ?? "commitments") : "commitments");
+  const filtered = rows.filter((r) => inTab(tab, r));
+  const label = (t: Tab, text: string) => (query.data && t !== "history" ? `${text} (${count(t)})` : text);
+  const empty: Record<Tab, string> = {
+    commitments: "No liquidity commitments yet.",
+    lp: "No liquidity positions yet. Commitments become liquidity when a market launches.",
+    outcomes: "No YES or NO tokens yet. Buy them on a live market.",
+    claims: "Nothing to claim right now.",
+    history: COPY.noHistory,
+  };
   return (
     <div className="grid gap-8">
       <PageHeader
@@ -73,12 +87,12 @@ export default function PortfolioPage() {
       <Tabs
         label="Positions"
         value={tab}
-        onChange={setTab}
+        onChange={setChosen}
         tabs={[
-          { id: "commitments", label: "Commitments" },
-          { id: "lp", label: "Liquidity" },
-          { id: "outcomes", label: "Outcome tokens" },
-          { id: "claims", label: "Claimable" },
+          { id: "commitments", label: label("commitments", "Commitments") },
+          { id: "lp", label: label("lp", "Liquidity") },
+          { id: "outcomes", label: label("outcomes", "Outcome tokens") },
+          { id: "claims", label: label("claims", "Claimable") },
           { id: "history", label: "History" },
         ]}
       />
@@ -148,7 +162,7 @@ export default function PortfolioPage() {
           ))}
         </ul>
       ) : (
-        <Empty title="No positions on this network yet." />
+        <Empty title={empty[tab]} action={tab === "outcomes" || tab === "commitments" ? <LinkButton variant="secondary" href={`/${network}/explore`}>Explore campaigns</LinkButton> : undefined} />
       )}
       {query.hasNextPage && tab !== "history" && (
         <Button variant="secondary" className="justify-self-start" busy={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Load more positions</Button>

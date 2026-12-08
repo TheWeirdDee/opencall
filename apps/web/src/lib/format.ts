@@ -48,3 +48,16 @@ export function toLocalInput(iso: string): string {
   const date = new Date(iso);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
+
+/**
+ * Converts a datetime-local value, read in the browser's own time zone, to UTC once. The preview and
+ * the submitted value both come from here, so they cannot disagree.
+ */
+export function cutoffFromInput(text: string): { iso: string; error?: undefined } | { iso?: undefined; error: string } {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(text.trim());
+  if (!m) return { error: "Choose a date and time." };
+  const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  if (Number.isNaN(date.getTime())) return { error: "Choose a date and time." };
+  if (date.getTime() <= Date.now()) return { error: "Choose a future cutoff." };
+  return { iso: date.toISOString() };
+}

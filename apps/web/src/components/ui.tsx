@@ -56,7 +56,7 @@ export function LinkButton({ href, variant = "primary", className, children, ext
   );
 }
 
-export function Panel({ children, className, as: Tag = "section", ...rest }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" | "aside" | "li"; "aria-labelledby"?: string }) {
+export function Panel({ children, className, as: Tag = "section", ...rest }: { children: ReactNode; className?: string; as?: "section" | "div" | "article" | "aside" | "li"; "aria-labelledby"?: string; id?: string }) {
   return (
     <Tag className={cx("rounded-card border border-line bg-panel p-5 sm:p-6", className)} {...rest}>
       {children}

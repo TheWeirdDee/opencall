@@ -24,7 +24,7 @@ for (const unavailable of ["delayed", "failed"] as const) {
     });
     try {
       await page.goto(path);
-      const amount = page.getByLabel("You pay (collateral (configuration unavailable))", { exact: true }).filter({ visible: true });
+      const amount = page.getByLabel(unavailable === "failed" ? "You pay (collateral (configuration unavailable))" : "You pay (…)", { exact: true }).filter({ visible: true });
       await expect(amount).toBeVisible();
       await amount.fill("1");
       await expect(page.getByRole("button", { name: "Get quote", exact: true }).filter({ visible: true })).toBeDisabled();

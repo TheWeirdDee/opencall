@@ -10,6 +10,8 @@ A community operator collects market requests, publishes a signed market brief, 
 - **Public evidence:** https://opencall-app.vercel.app/devnet/evidence
 - **API description (OpenAPI):** https://opencall-app.vercel.app/api/v1/openapi.json
 
+**For judges, two clicks:** [try a 1 tUSDC trade](https://opencall-app.vercel.app/devnet/try) on a live market, then [see one question go from request to settlement](https://opencall-app.vercel.app/devnet/evidence) in recorded, Explorer-linked transactions. The build each service runs is listed on [Status](https://opencall-app.vercel.app/status).
+
 ## Try it in three minutes
 
 1. Open [/devnet/try](https://opencall-app.vercel.app/devnet/try) and create a test wallet in your browser, or connect a Wallet Standard wallet set to devnet.
@@ -59,7 +61,7 @@ OpenCall does not deploy its own on-chain program.
 
 ## Evidence
 
-[108-second captioned QA walkthrough](https://opencall-app.vercel.app/devnet-walkthrough.webm) ? [Fresh phone-wallet trade recording](https://opencall-app.vercel.app/devnet-phone-trade.webm). These are controlled devnet demonstrations, not outside adoption.
+[108-second captioned QA walkthrough](https://opencall-app.vercel.app/devnet-walkthrough.webm) · [Fresh phone-wallet trade recording](https://opencall-app.vercel.app/devnet-phone-trade.webm). These are controlled devnet demonstrations, not outside adoption.
 
 Start with the [featured public walkthrough](https://opencall-app.vercel.app/devnet/evidence): one QA campaign, its signed brief, two deposits, keeper launch, trade and settlement. The refund is a separate campaign. [Operator pilot guide and sample questions](docs/operator-pilot.md). [Release acceptance and recording script](docs/submission-release.md).
 

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CATEGORIES, COPY, requestFieldsSchema, type CampaignSummaryDto, type CommentDto, type RequestDto, type WorkspaceDto } from "@opencall/shared";
 import { ApiError, get, send } from "@/lib/api";
-import { short, toLocalInput, utc } from "@/lib/format";
+import { cutoffFromInput, short, toLocalInput, utc } from "@/lib/format";
 import { CampaignCard, RequestRow, RequestStatus } from "./lists";
 import { useWallet } from "./providers";
 import { Badge, Button, CopyButton, Empty, ErrorState, Field, Input, LinkButton, Loading, Notice, Panel, Select, Textarea } from "./ui";
@@ -145,7 +145,8 @@ export function RequestForm({ slug, initial, requestId, revision }: { slug: stri
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
 
   const submit = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (cutoffText: string) => {
+      const cutoff = cutoffFromInput(cutoffText);
       const body = {
         question: form.question,
         context: form.context,
@@ -157,11 +158,13 @@ export function RequestForm({ slug, initial, requestId, revision }: { slug: stri
         excerpt: form.excerpt,
         proposedYes: form.proposedYes,
         proposedNo: form.proposedNo,
-        eventCutoff: form.eventCutoff ? new Date(form.eventCutoff).toISOString() : "",
+        eventCutoff: cutoff.iso ?? "",
       };
       const parsed = requestFieldsSchema.safeParse(body);
-      if (!parsed.success) {
-        setErrors(Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])));
+      if (!parsed.success || cutoff.error) {
+        const found: Record<string, string> = parsed.success ? {} : Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message]));
+        if (cutoff.error) found.eventCutoff = cutoff.error;
+        setErrors(found);
         throw new Error("Check the highlighted fields.");
       }
       setErrors({});
@@ -202,11 +205,28 @@ export function RequestForm({ slug, initial, requestId, revision }: { slug: stri
       className="grid max-w-2xl gap-5"
       onSubmit={(e) => {
         e.preventDefault();
-        submit.mutate();
+        // Read the field itself: browser autofill and some date pickers set it without an input event.
+        const field = e.currentTarget.elements.namedItem("eventCutoff") as HTMLInputElement | null;
+        const cutoffText = field?.value ?? form.eventCutoff;
+        if (cutoffText !== form.eventCutoff) setForm((f) => ({ ...f, eventCutoff: cutoffText }));
+        submit.mutate(cutoffText);
       }}
       noValidate
     >
-      <Field label="Question" hint="A binary question that can be answered YES or NO. 10 to 240 characters." error={errors.question}>
+      <Notice title="Example of a good request">
+        <span className="grid gap-1">
+          <span>
+            <strong>Question:</strong> Will proposal 42 pass by 16 December 2026, 18:00 UTC?
+          </span>
+          <span>
+            <strong>Source:</strong> the community&apos;s official governance results page, for example https://snapshot.box/#/s:yourdao.eth
+          </span>
+          <span>
+            <strong>Resolves YES if:</strong> the results page shows proposal 42 as passed before the cutoff. <strong>NO if:</strong> it is rejected, withdrawn or still open at the cutoff.
+          </span>
+        </span>
+      </Notice>
+      <Field label="Question" hint="A binary question that can be answered YES or NO, naming the date. 10 to 240 characters." error={errors.question}>
         {(id, d) => <Input id={id} value={form.question} onChange={set("question")} maxLength={240} aria-describedby={d} aria-invalid={!!errors.question} required />}
       </Field>
       <Field label="Category" error={errors.category}>
@@ -220,8 +240,8 @@ export function RequestForm({ slug, initial, requestId, revision }: { slug: stri
           </Select>
         )}
       </Field>
-      <Field label="Event cutoff" hint={`Entered in your local time and stored in UTC.${form.eventCutoff ? ` ${utc(new Date(form.eventCutoff))}.` : ""}`} error={errors.eventCutoff}>
-        {(id, d) => <Input id={id} type="datetime-local" value={form.eventCutoff} onChange={set("eventCutoff")} aria-describedby={d} aria-invalid={!!errors.eventCutoff} required />}
+      <Field label="Event cutoff" hint={`Entered in your local time and stored in UTC.${cutoffFromInput(form.eventCutoff).iso ? ` ${utc(cutoffFromInput(form.eventCutoff).iso!)}.` : ""}`} error={errors.eventCutoff}>
+        {(id, d) => <Input id={id} name="eventCutoff" type="datetime-local" value={form.eventCutoff} onChange={set("eventCutoff")} aria-describedby={d} aria-invalid={!!errors.eventCutoff} required />}
       </Field>
       <Field label="Source URLs" hint="One to five https links, separated by spaces or new lines. OpenCall never fetches them." error={errors.sources}>
         {(id, d) => <Textarea id={id} value={form.source} onChange={set("source")} aria-describedby={d} aria-invalid={!!errors.sources} placeholder="https://" />}

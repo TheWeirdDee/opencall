@@ -46,8 +46,10 @@ export function CampaignView({ network, slug, id, initial }: { network: Network;
   const resolvedExternally = state === "resolved" && !campaign.brief;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="grid min-w-0 content-start gap-6">
+    // One action card, placed by the grid: under the summary on small screens, in the sidebar on large
+    // ones. A single instance keeps an operation's result visible when the window is resized.
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr] lg:gap-x-8">
+      <div className="grid min-w-0 content-start gap-6 lg:col-start-1 lg:row-start-1">
         <header className="grid gap-4">
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <Link href={`/${network}/c/${slug}`} className="inline-flex items-center gap-2 hover:underline" style={{ color: campaign.workspaceAccent }}>
@@ -83,10 +85,15 @@ export function CampaignView({ network, slug, id, initial }: { network: Network;
           {!campaign.vault && <p className="text-sm text-muted">{COPY.unavailable}</p>}
         </Panel>
 
-        <div className="lg:hidden">
+      </div>
+
+      <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="lg:sticky lg:top-28">
           <ActionCard campaign={campaign} position={position.data} />
         </div>
+      </aside>
 
+      <div className="grid min-w-0 content-start gap-6 lg:col-start-1 lg:row-start-2">
         <Tabs
           label="Campaign details"
           value={tab}
@@ -105,11 +112,6 @@ export function CampaignView({ network, slug, id, initial }: { network: Network;
           {tab === "share" && <Share campaign={campaign} slug={slug} />}
         </div>
       </div>
-      <aside className="hidden lg:block">
-        <div className="sticky top-28">
-          <ActionCard campaign={campaign} position={position.data} />
-        </div>
-      </aside>
     </div>
   );
 }
@@ -475,7 +477,7 @@ function Activity({ network, id, unit }: { network: Network; id: string; unit: s
                   {EVENT_LABELS[e.type] ?? e.type}
                   {e.detail ? ` · ${e.detail}` : ""}
                 </a>
-                {!e.attributed && <span className="ml-2 text-xs text-faint">external</span>}
+                {!e.attributed && <span className="ml-2 text-xs text-faint">{e.type === "launch" ? "permissionless launch" : "submitted outside OpenCall"}</span>}
               </td>
               <td className="px-4 py-3 font-mono">{short(e.actor)}</td>
               <td className="num px-4 py-3 text-right">{e.collateralRaw ? amount(e.collateralRaw, unit) : e.inputRaw ? formatUnits(e.inputRaw) : "—"}</td>

@@ -125,7 +125,7 @@ const solanaFigures = [
 ];
 
 const solana: { icon: LucideIcon; title: string; body: string }[] = [
-  { icon: Coins, title: "Small commitments make sense", body: "A member can commit a few dollars without network fees eating the stake." },
+  { icon: Coins, title: "Small commitments make sense", body: "A member can make a small commitment without network fees eating it." },
   { icon: Timer, title: "Confirms while people are watching", body: "Funding progress updates during the conversation, not after it." },
   {
     icon: Boxes,
@@ -246,7 +246,7 @@ export default async function Landing() {
               </Cta>
             </div>
             <Link href="/devnet/try" className="text-sm text-muted underline decoration-line-strong underline-offset-4 hover:text-ink">
-              Or try it on devnet in two minutes
+              Or try it on devnet in three minutes
             </Link>
           </div>
         </section>
