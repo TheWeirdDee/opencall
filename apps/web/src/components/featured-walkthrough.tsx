@@ -16,7 +16,19 @@ const receipts = [
 export function FeaturedWalkthrough() {
   return <Panel className="grid gap-4">
     <h2 className="text-xl font-medium">One question, from request to settlement</h2>
-    <p className="text-sm text-muted">The operator problem: my community wants a market, but I do not want to fund the entire opening pool myself. This historical devnet QA walkthrough demonstrates the mechanism; its question and wallets are team operated. It is not an outside operator pilot. No demo video has been published yet.</p>
+    <p className="text-sm text-muted">The operator problem: my community wants a market, but I do not want to fund the entire opening pool myself. This historical devnet QA walkthrough demonstrates the mechanism; its question and wallets are team operated. It is not an outside operator pilot. The 108-second captioned video follows historical QA receipts; the separate phone recording shows a fresh wallet trading on the live showcase.</p>
+    <video className="w-full rounded-xl border border-line" controls preload="metadata" aria-label="Captioned 108-second devnet QA walkthrough">
+      <source src="/devnet-walkthrough.webm" type="video/webm" />
+      <a href="/devnet-walkthrough.webm">Watch the captioned QA walkthrough</a>
+    </video>
+    <details className="grid gap-3 text-sm">
+      <summary className="cursor-pointer py-2 underline">Fresh 390 px wallet: starter kit, quote, signing and finalized trade</summary>
+      <video className="mx-auto mt-3 max-h-[680px] max-w-full rounded-xl border border-line" controls preload="none" aria-label="Fresh phone wallet onboarding and real devnet trade">
+        <source src="/devnet-phone-trade.webm" type="video/webm" />
+        <a href="/devnet-phone-trade.webm">Watch the phone trade recording</a>
+      </video>
+      <p className="mt-3 text-muted">Recorded 8 December 2026 at 13:05 UTC on web/API release 247ece2. Paid 1 tUSDC, received 1.727392 YES, fee 0.02 tUSDC. <Link className="underline" href="/devnet/evidence/YZQhPNVWPeS7xYrj6iB5a4AHhkeGPpFP2tNPvZp6QvrTuDye8fHd4fC7FDcCbr5PUMAsKRhRFuhb94wHxafxkMa">Finalized receipt</Link>. Controlled QA, not outside usage.</p>
+    </details>
     <div className="flex flex-wrap gap-4 text-sm underline">
       <Link href={`/devnet/c/opencall-demo/campaigns/${campaign}`}>Completed campaign and rules</Link>
       <a href={`/api/v1/devnet/campaigns/${campaign}/brief`}>Authority-signed brief</a>

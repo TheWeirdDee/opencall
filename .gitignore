@@ -39,3 +39,4 @@ apps/web/AGENTS.md
 
 # Local end-to-end evidence logs
 e2e-devnet-*.json
+.vercel

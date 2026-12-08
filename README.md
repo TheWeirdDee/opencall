@@ -59,6 +59,8 @@ OpenCall does not deploy its own on-chain program.
 
 ## Evidence
 
+[108-second captioned QA walkthrough](https://opencall-app.vercel.app/devnet-walkthrough.webm) ? [Fresh phone-wallet trade recording](https://opencall-app.vercel.app/devnet-phone-trade.webm). These are controlled devnet demonstrations, not outside adoption.
+
 Start with the [featured public walkthrough](https://opencall-app.vercel.app/devnet/evidence): one QA campaign, its signed brief, two deposits, keeper launch, trade and settlement. The refund is a separate campaign. [Operator pilot guide and sample questions](docs/operator-pilot.md). [Release acceptance and recording script](docs/submission-release.md).
 
 - **Full lifecycle on devnet.** Create vault, commit on both sides, keeper launch, LP claim, all six swap directions, LP deposit and withdrawal, pair redemption, transferred-token discovery, an underfunded refund, authority resolution, winnings and residual claims. Run by `pnpm test:devnet` and recorded with Explorer links in [docs/devnet-verification.md](docs/devnet-verification.md).
@@ -85,7 +87,7 @@ CI runs lint, typecheck, unit, database, security, the production build and the 
 - **Upstream risk.** PREDICT's program has a single upgrade authority and no third-party audit. New preparations and keeper launches require the live program ID, owner and deployment slot to match an explicit approval stored in PostgreSQL. Missing approval, a mismatch or an unverifiable deployment blocks new writes, including after restarts. This detects upgrades; it does not establish that the approved program is safe.
 - **Test token.** The live deployment uses an OpenCall test token (tUSDC, mint `2tbPE7oL8RxS1gK6J8sRHaAicepHBDKgK2rpAfPJg9XW`), not PREDICT's mUSDC. The PREDICT faucet hit its global daily cap during the build, and the starter kit needs a mint OpenCall controls. The program, fees and lifecycle are the same; wallets funded from the PREDICT faucet need tUSDC to take part. Set `DEVNET_COLLATERAL_MINT` to use mUSDC instead.
 - **Liquidity deposits** can exceed Solana's compute limit on some pools ([upstream issue #12](https://github.com/sparkfun-labs/pm-amm/issues/12)). OpenCall simulates first and shows the limit instead of failing on-chain.
-- **Infrastructure.** The deployment uses the public devnet RPC endpoint. No backup-restore drill has been run yet.
+- **Infrastructure.** The deployment uses the public devnet RPC endpoint. A local logical backup/restore drill on 8 December restored 40 tables and 980 rows with matching counts, then reindexed three campaigns against real devnet. This was an isolated development copy, not a production disaster-recovery rehearsal.
 - **Load.** On 8 December 2026, `scripts/loadtest.mjs` ran read traffic against the live deployment with 8 concurrent clients for 45 seconds per phase. Pages: 1,537 requests, 34 per second, all succeeded, p50 225 ms, p95 347 ms. API direct: 738 requests, all succeeded, p50 461 ms, p95 647 ms. The same test found that browser requests through the web proxy were rate-limited by the proxy's address rather than the visitor's. The web proxy now forwards the visitor's address under a shared secret (`WEB_PROXY_SECRET`), so the 300-requests-per-minute limit and starter-kit allowances apply per visitor. This is a small read test, not a capacity figure.
 - **Mainnet** transactions are disabled (`MAINNET_WRITES_ENABLED=false`). Enabling them would first need legal review and an independent security review.
 
