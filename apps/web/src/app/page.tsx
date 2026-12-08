@@ -52,6 +52,8 @@ interface Stats {
   launchedMarkets: number;
   confirmedTransactions: number;
   qaTransactions: number;
+  staffTransactions: number;
+  communityTransactions: number;
   wallets: number;
 }
 
@@ -489,8 +491,9 @@ export default async function Landing() {
                     ))}
                   </dl>
                   <p className="text-xs text-faint">
-                    Devnet totals counted from indexed transactions on public OpenCall campaigns.
-                    {stats.qaTransactions > 0 ? ` ${stats.qaTransactions} come from OpenCall test wallets and are labelled QA.` : ""}
+                    Devnet totals counted from indexed transactions on public OpenCall campaigns. Of the transactions, {stats.communityTransactions} are on community
+                    campaigns, {stats.staffTransactions} on campaigns the OpenCall team runs so visitors can try the product, and {stats.qaTransactions} come from
+                    automated QA runs. None of this is mainnet activity or real money.
                   </p>
                 </>
               ) : (

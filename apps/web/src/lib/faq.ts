@@ -6,11 +6,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Is a commitment a bet on YES or NO?",
-    a: "No. A commitment funds the opening liquidity pool. The side you pick only shapes the opening price. After launch your commitment becomes a liquidity position that earns a share of swap fees and can lose value. To take a view on the outcome, you trade YES or NO tokens after launch.",
+    a: "No. A commitment funds the opening liquidity pool. The side you pick only shapes the opening price. After launch your commitment becomes a liquidity position. It releases YES and NO tokens to you as the pool winds down and can lose value. It does not earn the swap fee, which goes to the protocol and the market creator. To take a view on the outcome, you trade YES or NO tokens after launch.",
   },
   {
     q: "What if a campaign does not reach its funding target?",
-    a: "It does not launch, and every committer can refund their full commitment from the campaign page. Network fees are not refunded. A refund also opens if the vault is funded but the launch window closes before anyone launches it.",
+    a: "It does not launch, and every committer can refund the full amount they committed from the campaign page. Network fees are not refunded. A refund also opens if the vault is funded but the launch window closes before anyone launches it.",
   },
   {
     q: "Who decides the outcome?",

@@ -6,6 +6,7 @@ import rateLimit from "@fastify/rate-limit";
 import { AppError, type Core } from "@opencall/core";
 import type { ApiConfig } from "./config";
 import type { AppContext } from "./http";
+import { openApiDocument } from "./openapi";
 import { createStore } from "./storage";
 import { authRoutes } from "./routes/auth";
 import { campaignRoutes } from "./routes/campaigns";
@@ -69,6 +70,15 @@ export async function buildApp(core: Core, config: ApiConfig): Promise<FastifyIn
   app.setNotFoundHandler((req, reply) =>
     reply.code(404).send({ error: { code: "not_found", message: "This page could not be found.", retryable: false, requestId: req.id } }),
   );
+
+  // Every route the API registers, for the generated OpenAPI document.
+  const routes: { method: string; url: string }[] = [];
+  app.addHook("onRoute", (route) => {
+    for (const method of [route.method].flat()) {
+      if (method !== "HEAD" && method !== "OPTIONS") routes.push({ method, url: route.url });
+    }
+  });
+  app.get("/api/v1/openapi.json", async () => openApiDocument(routes, core.releaseSha));
 
   healthRoutes(app, ctx);
   await app.register(

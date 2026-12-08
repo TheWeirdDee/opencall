@@ -111,10 +111,10 @@ export default function TryPage() {
           {starterKit ? (
             <>
               <p className="text-sm text-muted">
-                Signing in sends a starter kit once per wallet: {formatUnits(String(starterKit.lamports), 9)} SOL for fees and {formatUnits(String(starterKit.collateralRaw))} test {unit}.
+                Each wallet can receive one starter kit, sent automatically when you first sign in: {formatUnits(String(starterKit.lamports), 9)} SOL for fees and {formatUnits(String(starterKit.collateralRaw))} test {unit}.
               </p>
               <Button disabled={!me || !wallet || me.wallet !== wallet.address} busy={kit.phase === "sending"} onClick={() => claimKit().catch(() => {})}>
-                Get starter kit
+                {kit.phase === "failed" ? "Retry starter kit" : "Check starter kit"}
               </Button>
               <div aria-live="polite" className="text-sm">
                 {kit.phase === "done" && kit.result.status === "sent" && kit.result.signature && (

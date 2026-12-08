@@ -3,6 +3,13 @@ import type { Decision, Freshness, PublicationState } from "./lifecycle";
 import type { Network, NetworkConfig } from "./network";
 import type { SwapDirectionName, OperationAction } from "./schemas";
 
+/**
+ * Who produced a workspace's activity. `qa`: automated test runs. `staff`: campaigns the OpenCall team
+ * runs so visitors have something open to try. `unclassified`: everyone else.
+ */
+export type Classification = "qa" | "staff" | "unclassified";
+export const isClassification = (v: unknown): v is Classification => v === "qa" || v === "staff" || v === "unclassified";
+
 export interface ApiMeta {
   requestId: string;
   network?: Network;
@@ -145,7 +152,9 @@ export interface CampaignSummaryDto {
   marketEndTs: number | null;
   priceYes: number | null;
   createdAt: string;
+  /** True for automated QA runs and for team-run campaigns: never counted as community use. */
   qa: boolean;
+  classification: Classification;
 }
 
 export interface CampaignDto extends CampaignSummaryDto {
@@ -261,6 +270,7 @@ export interface ChainEventDto {
   finality: string;
   status: "success" | "failed";
   qa: boolean;
+  classification: Classification;
   attributed: boolean;
 }
 

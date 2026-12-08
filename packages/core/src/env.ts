@@ -1,6 +1,6 @@
 // Per-service configuration, validated at startup. No silent fallback to mock behaviour.
 import { z } from "zod";
-import { NETWORKS, type Network } from "@opencall/shared";
+import { NETWORKS, isNetwork, type Network } from "@opencall/shared";
 
 const flag = z
   .enum(["true", "false"])
@@ -25,6 +25,13 @@ export const baseEnvSchema = z.object({
   MAINNET_RPC_SECONDARY: optional,
   MAINNET_COLLATERAL_MINT: optional,
   MAINNET_WRITES_ENABLED: flag,
+  /** Networks the keeper and indexer serve, comma-separated. Mainnet writes stay gated separately. */
+  WORKER_NETWORKS: z
+    .string()
+    .default("devnet")
+    .transform((v) => [...new Set(v.split(",").map((s) => s.trim()).filter(Boolean))])
+    .refine((list) => list.length > 0 && list.every(isNetwork), "WORKER_NETWORKS must list devnet and/or mainnet")
+    .transform((list) => list as Network[]),
   LOG_LEVEL: z.string().default("info"),
   RELEASE_SHA: optional,
   RAILWAY_GIT_COMMIT_SHA: optional,

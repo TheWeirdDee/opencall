@@ -16,6 +16,7 @@
     "test:db": "vitest run --project db",
     "test:security": "vitest run --project security && node scripts/scan-secrets.mjs",
     "test:devnet": "node scripts/devnet-e2e.mjs",
+    "showcase": "node scripts/showcase.mjs",
     "test:e2e": "playwright test",
     "infra:up": "tsx scripts/infra-up.ts",
     "db:migrate": "tsx scripts/migrate.ts",

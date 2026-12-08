@@ -293,7 +293,7 @@ export function tradingRoutes(app: FastifyInstance, ctx: AppContext) {
 
   app.get("/portfolio", async (req) => {
     const network = networkOf(req);
-    const query = parse(z.object({ wallet: walletSchema.optional(), cursor: cursorParam, limit: z.coerce.number().int().min(1).max(50).default(25) }), req.query);
+    const query = parse(z.object({ wallet: walletSchema.optional(), cursor: cursorParam, limit: z.coerce.number().int().min(1).max(100).default(25) }), req.query);
     const wallet = query.wallet ?? (await requireSession(ctx, req)).wallet;
     const { rows, holdingsComplete, nextCursor } = await portfolioCampaigns(network, wallet, query.cursor, query.limit);
     const positions = [];

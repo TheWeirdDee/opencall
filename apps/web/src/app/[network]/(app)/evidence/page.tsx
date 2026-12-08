@@ -107,7 +107,8 @@ export default function EvidencePage() {
                       {r.type.replace("_", " ")}
                     </Link>
                     <span className="ml-2 inline-flex gap-1">
-                      {r.qa && <Badge tone="amber">QA</Badge>}
+                      {r.classification === "qa" && <Badge tone="amber">QA</Badge>}
+                      {r.classification === "staff" && <Badge tone="amber">OpenCall team</Badge>}
                       {!r.attributed && <Badge>external</Badge>}
                     </span>
                   </td>

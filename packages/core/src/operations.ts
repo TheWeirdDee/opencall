@@ -7,6 +7,7 @@ import { schema } from "@opencall/db";
 import {
   buildAction,
   compileUnsigned,
+  decodeEvents,
   explainFailure,
   quoteSwap,
   verifySigned,
@@ -28,8 +29,8 @@ import {
   type PrepareInput,
   type PreparedDto,
 } from "@opencall/shared";
-import { AppError, conflict, invalidState, notFound, unavailable, type Core } from "./context";
-import { decisionFor, readCampaignState, syncCampaign, type CampaignChain, type CampaignRow } from "./campaigns";
+import { AppError, conflict, decrypt, encrypt, invalidState, notFound, unavailable, type Core } from "./context";
+import { decisionFor, isWritePaused, readCampaignState, syncCampaign, type CampaignChain, type CampaignRow } from "./campaigns";
 import { recordTransaction } from "./ingest";
 import { publishCampaign } from "./publish";
 
@@ -63,6 +64,23 @@ const EVENT_FOR: Record<OperationAction, EventType> = {
   RESOLVE: "resolve",
   CLAIM_WINNINGS: "claim_winnings",
 };
+
+/**
+ * Signed transaction bytes are kept, encrypted, only so the identical bytes can be re-sent while
+ * they could still land. The indexer deletes them an hour later.
+ */
+export function sealSignedTx(core: Core, raw: Buffer): Buffer {
+  return Buffer.from(encrypt(core.env, raw.toString("base64")), "utf8");
+}
+
+export function openSignedTx(core: Core, sealed: Buffer): Buffer | null {
+  try {
+    return Buffer.from(decrypt(core.env, sealed.toString("utf8")), "base64");
+  } catch {
+    // Unreadable (for example, written before encryption): skip the rebroadcast, never guess.
+    return null;
+  }
+}
 
 export function operationDto(row: OperationRow): OperationDto {
   return {
@@ -342,7 +360,6 @@ export async function prepareOperation(
 
   const state = await readCampaignState(core, campaign, 0);
   if (input.action === "CREATE_VAULT") {
-    const { isWritePaused } = await import("./campaigns");
     const paused = await isWritePaused(core, network);
     if (paused) throw invalidState(paused, "writes_paused");
   } else {
@@ -433,7 +450,7 @@ export async function broadcastOperation(core: Core, row: OperationRow, signedBa
   // Persist the signature before sending so a lost response can still be reconciled.
   const [claimed] = await core.db
     .update(schema.txOperations)
-    .set({ status: "signed", signature: verified.signature, signedTx: verified.raw, updatedAt: new Date() })
+    .set({ status: "signed", signature: verified.signature, signedTx: sealSignedTx(core, verified.raw), updatedAt: new Date() })
     .where(and(eq(schema.txOperations.id, row.id), eq(schema.txOperations.status, "prepared")))
     .returning();
   if (!claimed) return reconcileOperation(core, await getOperation(core, row.network as Network, row.id));
@@ -525,7 +542,6 @@ async function settle(core: Core, row: OperationRow, finality: "confirmed" | "fi
   const [campaign] = row.campaignId
     ? await core.db.select().from(schema.campaigns).where(eq(schema.campaigns.id, row.campaignId))
     : [undefined];
-  const { decodeEvents } = await import("@opencall/pm-amm");
   const event = matchingEvent(row, decodeEvents(protocol, tx));
   if (!event) return setStatus(core, row.id, "mismatch", { error: "The confirmed transaction did not produce the expected result." });
 
@@ -589,9 +605,10 @@ export async function reconcileOperation(core: Core, row: OperationRow): Promise
     await revertCreation(core, row);
     return setStatus(core, row.id, "expired_unlanded", { error: COPY.expired, signedTx: null });
   }
-  if (row.signedTx) {
+  const signedBytes = row.signedTx ? openSignedTx(core, row.signedTx) : null;
+  if (signedBytes) {
     // Re-send the identical signed bytes; this cannot create a second action.
-    await protocol.connection.sendRawTransaction(row.signedTx, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
+    await protocol.connection.sendRawTransaction(signedBytes, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
   }
   return row;
 }

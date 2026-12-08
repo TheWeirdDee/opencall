@@ -163,6 +163,20 @@ export function systemRoutes(app: FastifyInstance, ctx: AppContext) {
     await audit(db, { network, actor: session.wallet, action: "ops.write-policy", entityType: "network", entityId: network, reason: body.reason, details: { paused: body.paused }, requestId: req.id });
     return ok(req, { paused: body.paused });
   });
+
+  // Label who produced a workspace's activity, so QA runs and team-run campaigns are never
+  // reported as community use. Platform operators only, with a reason, audited.
+  app.post("/ops/workspaces/:id/classification", async (req) => {
+    const network = networkOf(req);
+    const session = await operator(req);
+    const body = parse(z.object({ classification: z.enum(["qa", "staff", "unclassified"]), reason: z.string().trim().min(5).max(500) }).strict(), req.body);
+    const id = uuidParam(req);
+    const [workspace] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, id));
+    if (!workspace || workspace.network !== network) throw notFound();
+    await db.update(schema.workspaces).set({ classification: body.classification, updatedAt: new Date() }).where(eq(schema.workspaces.id, id));
+    await audit(db, { workspaceId: id, network, actor: session.wallet, action: "ops.workspace.classify", entityType: "workspace", entityId: id, reason: body.reason, details: { from: workspace.classification, to: body.classification }, requestId: req.id });
+    return ok(req, { classification: body.classification });
+  });
 }
 
 /** Process-level probes, outside the network prefix. */

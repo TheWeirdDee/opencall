@@ -21,3 +21,51 @@ jobs:
       - run: pnpm test:db
       - run: pnpm build
       - run: pnpm test:security
+
+  browser:
+    # Production builds of the API and web app against a real PostgreSQL, driven by Playwright.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: opencall
+          POSTGRES_PASSWORD: opencall
+          POSTGRES_DB: opencall
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U opencall" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://opencall:opencall@localhost:5432/opencall
+      APP_ORIGIN: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      API_INTERNAL_URL: http://localhost:4000
+      API_PORT: '4000'
+      SESSION_SECRET: ci-only-session-secret-0123456789abcdef
+      ENCRYPTION_KEY: '2222222222222222222222222222222222222222222222222222222222222222'
+      TRUST_PROXY_HOPS: '1'
+      LOG_LEVEL: warn
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm install --global pnpm@11.5.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: Start API and web
+        run: |
+          (cd apps/api && nohup node dist/server.js > ../../api.log 2>&1 &)
+          (cd apps/web && nohup pnpm start > ../../web.log 2>&1 &)
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4000/healthz > /dev/null && curl -sf http://localhost:3000/ > /dev/null && exit 0
+            sleep 2
+          done
+          cat api.log web.log; exit 1
+      - run: pnpm test:e2e
+      - if: failure()
+        run: cat api.log web.log

@@ -115,3 +115,72 @@ describe("lifecycle decision", () => {
     expect(decide({ ...base, writesPaused: true }).actions.commit.allowed).toBe(false);
   });
 });
+
+describe("lifecycle properties", () => {
+  const raw = fc.bigInt({ min: 0n, max: 10n ** 12n }).map(String);
+  const input = fc.record({
+    yesRaw: raw,
+    noRaw: raw,
+    minTotalRaw: fc.bigInt({ min: 1n, max: 10n ** 12n }).map(String),
+    commitEndTs: fc.integer({ min: 1_000_000, max: 2_000_000 }),
+    window: fc.integer({ min: 300, max: 100_000 }),
+    launched: fc.boolean(),
+    resolved: fc.boolean(),
+    now: fc.integer({ min: 900_000, max: 2_200_000 }),
+    freshness: fc.constantFrom("fresh", "degraded", "stale", "unavailable"),
+    writesPaused: fc.boolean(),
+  });
+  type Facts = typeof input extends fc.Arbitrary<infer T> ? T : never;
+  const toDecision = (v: Facts) => {
+    const marketEndTs = v.commitEndTs + v.window;
+    return decide({
+      publication: "published",
+      vault: { yesRaw: v.yesRaw, noRaw: v.noRaw, minTotalRaw: v.minTotalRaw, commitEndTs: v.commitEndTs, marketEndTs, launched: v.launched },
+      market: v.launched ? { endTs: marketEndTs, resolved: v.resolved, winningSide: v.resolved ? 1 : 0 } : null,
+      chainNow: v.now,
+      freshness: v.freshness,
+      writesPaused: v.writesPaused,
+    });
+  };
+
+  it("never offers a write from stale or unavailable data", () => {
+    fc.assert(
+      fc.property(input, (v) => {
+        if (v.freshness !== "stale" && v.freshness !== "unavailable") return;
+        expect(Object.values(toDecision(v).actions).some((a) => a.allowed)).toBe(false);
+      }),
+    );
+  });
+
+  it("never offers commit after close, or launch and refund together", () => {
+    fc.assert(
+      fc.property(input, (v) => {
+        const { actions } = toDecision(v);
+        if (v.now >= v.commitEndTs) expect(actions.commit.allowed).toBe(false);
+        expect(actions.launch.allowed && actions.refund.allowed).toBe(false);
+      }),
+    );
+  });
+
+  it("offers a refund only when the program would pay one", () => {
+    fc.assert(
+      fc.property(input, (v) => {
+        if (!toDecision(v).actions.refund.allowed) return;
+        const met = BigInt(v.yesRaw) + BigInt(v.noRaw) >= BigInt(v.minTotalRaw);
+        const windowClosed = v.now + 300 >= v.commitEndTs + v.window;
+        expect(v.launched).toBe(false);
+        expect(v.now >= v.commitEndTs && (!met || windowClosed)).toBe(true);
+      }),
+    );
+  });
+
+  it("offers winnings only on a resolved market, and trading only before its end", () => {
+    fc.assert(
+      fc.property(input, (v) => {
+        const { actions } = toDecision(v);
+        if (actions.claimWinnings.allowed) expect(v.launched && v.resolved).toBe(true);
+        if (actions.swap.allowed) expect(v.launched && !v.resolved && v.now < v.commitEndTs + v.window).toBe(true);
+      }),
+    );
+  });
+});

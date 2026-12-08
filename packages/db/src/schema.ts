@@ -378,18 +378,6 @@ export const marketSnapshots = pgTable(
   (t) => [uniqueIndex("market_snapshots_slot").on(t.campaignId, t.slot), index("market_snapshots_latest").on(t.campaignId, t.slot)],
 );
 
-export const positionSnapshots = pgTable(
-  "position_snapshots",
-  {
-    campaignId: uuid("campaign_id").notNull().references(() => campaigns.id),
-    walletId: uuid("wallet_id").notNull().references(() => wallets.id),
-    slot: slot("slot").notNull(),
-    data: jsonb("data").$type<Record<string, unknown>>().notNull(),
-    verifiedAt: at("verified_at").notNull().defaultNow(),
-  },
-  (t) => [primaryKey({ columns: [t.campaignId, t.walletId] })],
-);
-
 export const priceSamples = pgTable(
   "price_samples",
   {
@@ -700,20 +688,6 @@ export const auditEvents = pgTable(
   },
   (t) => [index("audit_workspace").on(t.workspaceId, t.createdAt)],
 );
-
-export const pilotSessions = pgTable("pilot_sessions", {
-  id: id(),
-  network: net(),
-  cohort: text("cohort").notNull(),
-  pseudonym: text("pseudonym").notNull(),
-  workspaceId: uuid("workspace_id").references(() => workspaces.id),
-  role: text("role").notNull(),
-  tasks: jsonb("tasks").$type<unknown[]>().notNull(),
-  consentAt: at("consent_at").notNull(),
-  feedbackSummary: text("feedback_summary").notNull().default(""),
-  classification: text("classification").notNull(),
-  createdAt: created(),
-});
 
 export const writePolicies = pgTable("write_policies", {
   network: text("network").primaryKey(),

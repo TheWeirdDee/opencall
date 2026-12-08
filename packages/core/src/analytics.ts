@@ -34,7 +34,7 @@ export interface Analytics {
    * Distinct wallets that created a published campaign here, and how many created two or more.
    * QA (test) workspaces count no genuine operators.
    */
-  operators: { withTwoOrMoreCampaigns: number; total: number; qa: boolean };
+  operators: { withTwoOrMoreCampaigns: number; total: number; qa: boolean; classification: "qa" | "staff" | "unclassified" };
   coverage: { gaps: number; unfinalizedEvents: number; lastIndexedAt: string | null };
   campaigns: {
     id: string;
@@ -97,7 +97,9 @@ export async function workspaceAnalytics(core: Core, workspaceId: string, filter
     : [{ at: null }];
 
   const [workspace] = await db.select().from(schema.workspaces).where(eq(schema.workspaces.id, workspaceId));
-  const qa = workspace?.classification === "qa";
+  // QA runs and team-run campaigns are tests of the product, not operators returning.
+  const classification = (workspace?.classification ?? "unclassified") as "qa" | "staff" | "unclassified";
+  const qa = classification !== "unclassified";
   const perOperator = new Map<string, number>();
   for (const c of allCampaigns) if (c.publication === "published") perOperator.set(c.createdBy, (perOperator.get(c.createdBy) ?? 0) + 1);
 
@@ -132,8 +134,8 @@ export async function workspaceAnalytics(core: Core, workspaceId: string, filter
       refunds: events.filter((e) => e.eventType === "refund").length,
     },
     operators: qa
-      ? { withTwoOrMoreCampaigns: 0, total: 0, qa }
-      : { withTwoOrMoreCampaigns: [...perOperator.values()].filter((n) => n >= 2).length, total: perOperator.size, qa },
+      ? { withTwoOrMoreCampaigns: 0, total: 0, qa, classification }
+      : { withTwoOrMoreCampaigns: [...perOperator.values()].filter((n) => n >= 2).length, total: perOperator.size, qa, classification },
     coverage: {
       gaps: gaps.length,
       unfinalizedEvents: events.filter((e) => e.finality !== "finalized").length,

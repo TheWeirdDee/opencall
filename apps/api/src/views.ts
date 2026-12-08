@@ -7,6 +7,7 @@ import { i80f48ToNumber } from "@pm-amm/sdk/math";
 import type {
   CampaignDto,
   CampaignSummaryDto,
+  Classification,
   Freshness,
   MarketDto,
   Network,
@@ -86,7 +87,8 @@ export async function summaryDto(
     marketEndTs: campaign.marketEndTs,
     priceYes: marketDto(current.chain)?.priceYes ?? null,
     createdAt: campaign.createdAt.toISOString(),
-    qa: workspace.classification === "qa",
+    qa: workspace.classification !== "unclassified",
+    classification: workspace.classification as Classification,
   };
 }
 

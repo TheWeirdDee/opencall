@@ -17,7 +17,7 @@ it("marks explicitly requested QA workspaces without classifying ordinary users 
   const [row] = await harness.core.db.select().from(schema.workspaces).where(eq(schema.workspaces.id, created.data.id));
   expect(row.classification).toBe("qa");
   const analytics = await workspaceAnalytics(harness.core, row.id, {});
-  expect(analytics.operators).toEqual({ total: 0, withTwoOrMoreCampaigns: 0, qa: true });
+  expect(analytics.operators).toEqual({ total: 0, withTwoOrMoreCampaigns: 0, qa: true, classification: "qa" });
 });
 
 it("discovers transferred outcome holdings with no actor history and paginates every campaign", async () => {
@@ -69,5 +69,5 @@ it("reports partial fees and counts repeat publishing wallets rather than all ca
   }
   const result = await workspaceAnalytics(harness.core, workspace.id, {});
   expect(result.activity).toMatchObject({ feeDaoRaw: "20", feeCreatorRaw: "20", unknownFeeTrades: 1, feesComplete: false });
-  expect(result.operators).toEqual({ total: 2, withTwoOrMoreCampaigns: 1, qa: false });
+  expect(result.operators).toEqual({ total: 2, withTwoOrMoreCampaigns: 1, qa: false, classification: "unclassified" });
 });

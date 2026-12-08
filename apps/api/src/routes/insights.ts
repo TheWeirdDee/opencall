@@ -4,7 +4,7 @@ import { and, count, countDistinct, desc, eq, gte, inArray, lte, ne, or, sql, ty
 import { z } from "zod";
 import { notFound, toCsv, workspaceAnalytics } from "@opencall/core";
 import { schema } from "@opencall/db";
-import { explorerTxUrl, type ChainEventDto, type Network } from "@opencall/shared";
+import { explorerTxUrl, type ChainEventDto, type Classification, type Network } from "@opencall/shared";
 import { afterCursor, csv, cursorParam, findWorkspace, networkOf, ok, parse, requireRole, type AppContext } from "../http";
 
 export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
@@ -124,7 +124,8 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
         feeCreatorRaw: event.feeCreatorRaw,
         finality: event.finality,
         status: status as "success" | "failed",
-        qa: classification === "qa",
+        qa: classification !== "unclassified",
+        classification: classification as Classification,
         attributed: event.attributed,
       }),
     );
@@ -152,6 +153,9 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
         transactions: countDistinct(schema.chainEvents.signature),
         wallets: countDistinct(schema.chainEvents.actor),
         qaTransactions: sql<number>`count(distinct ${schema.chainEvents.signature}) filter (where ${schema.workspaces.classification} = 'qa')`.mapWith(Number),
+        staffTransactions: sql<number>`count(distinct ${schema.chainEvents.signature}) filter (where ${schema.workspaces.classification} = 'staff')`.mapWith(Number),
+        communityTransactions: sql<number>`count(distinct ${schema.chainEvents.signature}) filter (where ${schema.workspaces.classification} = 'unclassified')`.mapWith(Number),
+        communityWallets: sql<number>`count(distinct ${schema.chainEvents.actor}) filter (where ${schema.workspaces.classification} = 'unclassified')`.mapWith(Number),
       })
       .from(schema.chainEvents)
       .innerJoin(schema.campaigns, eq(schema.campaigns.id, schema.chainEvents.campaignId))
@@ -164,6 +168,9 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
       launchedMarkets: campaigns.launched,
       confirmedTransactions: activity.transactions,
       qaTransactions: activity.qaTransactions,
+      staffTransactions: activity.staffTransactions,
+      communityTransactions: activity.communityTransactions,
+      communityWallets: activity.communityWallets,
       wallets: activity.wallets,
     });
   });
@@ -182,8 +189,8 @@ export function insightRoutes(app: FastifyInstance, ctx: AppContext) {
       reply,
       `opencall-${network}-evidence.csv`,
       toCsv(
-        ["network", "signature", "slot", "block_time", "type", "actor", "campaign_id", "input_raw", "output_raw", "fee_dao_raw", "fee_creator_raw", "finality", "status", "qa", "app_attributed"],
-        rows.map((r) => [network, r.signature, r.slot, r.blockTime, r.type, r.actor, r.campaignId, r.inputRaw, r.outputRaw, r.feeDaoRaw, r.feeCreatorRaw, r.finality, r.status, r.qa, r.attributed]),
+        ["network", "signature", "slot", "block_time", "type", "actor", "campaign_id", "input_raw", "output_raw", "fee_dao_raw", "fee_creator_raw", "finality", "status", "classification", "app_attributed"],
+        rows.map((r) => [network, r.signature, r.slot, r.blockTime, r.type, r.actor, r.campaignId, r.inputRaw, r.outputRaw, r.feeDaoRaw, r.feeCreatorRaw, r.finality, r.status, r.classification, r.attributed]),
       ),
     );
   });

@@ -267,7 +267,7 @@ export function RefundCard({ campaign, position }: { campaign: CampaignDto; posi
     return <OperationStatus state={{ ...op, message: `Refund confirmed: ${amount(op.operation?.postcondition?.outputRaw as string, unit)}.` }} />;
   }
   if (!commit) return <p className="text-sm text-muted">This wallet made no commitment to this campaign.</p>;
-  if (commit.claimed) return <p className="text-sm text-muted">You have no remaining claimable positions here.</p>;
+  if (commit.claimed) return <p className="text-sm text-muted">Your commitment was refunded. Nothing remains to claim here.</p>;
   return (
     <ActionRow title="Claim refund" body={`Your eligible commitment: ${amount(commit.refundableRaw, unit)}.`}>
       <Button busy={op.busy} disabled={!campaign.decision.actions.refund.allowed} onClick={() => op.run({ action: "REFUND", campaignId: campaign.id })}>

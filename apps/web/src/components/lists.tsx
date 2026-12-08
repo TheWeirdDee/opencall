@@ -20,7 +20,8 @@ export function CampaignCard({ network, campaign }: { network: Network; campaign
             {campaign.workspaceName}
           </span>
           <StateBadge state={campaign.state} label={campaign.stateLabel} />
-          {campaign.qa && <Badge tone="amber">QA</Badge>}
+          {campaign.classification === "qa" && <Badge tone="amber">QA</Badge>}
+          {campaign.classification === "staff" && <Badge tone="amber">OpenCall team</Badge>}
         </div>
         <h3 className="text-lg leading-snug text-ink group-hover:underline">{campaign.question}</h3>
       </div>

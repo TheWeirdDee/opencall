@@ -72,7 +72,7 @@ export default async function ReceiptPage({ params }: { params: Params }) {
                 </dd>
                 <dt className="text-muted">Labels</dt>
                 <dd>
-                  {e.qa ? "QA test wallet activity. " : ""}
+                  {e.classification === "qa" ? "Automated QA run. " : e.classification === "staff" ? "Campaign run by the OpenCall team. " : ""}
                   {e.attributed ? "Submitted through OpenCall." : "Submitted outside OpenCall."}
                 </dd>
               </dl>

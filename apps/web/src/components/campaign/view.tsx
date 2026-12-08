@@ -58,7 +58,8 @@ export function CampaignView({ network, slug, id, initial }: { network: Network;
               /
             </span>
             <StateBadge state={state} label={decision.label} />
-            {campaign.qa && <Badge tone="amber">QA test campaign</Badge>}
+            {campaign.classification === "qa" && <Badge tone="amber">QA test campaign</Badge>}
+            {campaign.classification === "staff" && <Badge tone="amber">Run by the OpenCall team</Badge>}
             {decision.overlays.includes("stale") && <Badge tone="amber">Data may be stale</Badge>}
           </div>
           <h1 className="font-display text-4xl leading-[1.05] tracking-tight text-ink sm:text-5xl">{campaign.question}</h1>

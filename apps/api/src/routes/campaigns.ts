@@ -121,7 +121,7 @@ export function campaignRoutes(app: FastifyInstance, ctx: AppContext) {
         q: z.string().max(80).optional(),
         state: z.string().max(200).optional(),
         cursor: cursorParam,
-        limit: z.coerce.number().int().min(1).max(50).default(20),
+        limit: z.coerce.number().int().min(1).max(100).default(20),
       }),
       req.query,
     );

@@ -20,16 +20,17 @@ import { z } from "zod";
 
 const env = parseEnv(baseEnvSchema.extend({ INDEXER_INTERVAL_MS: z.coerce.number().int().min(3000).default(15_000) }));
 const core = createCore(env, "indexer", 5);
-const network: Network = "devnet";
 const lastIngest = new Map<string, number>();
 let stopping = false;
-let programDeploySlot: string | null = null;
+/** Last-deploy slot of the program per network; a change means the program was upgraded. */
+const programDeploySlot = new Map<Network, string | null>();
 
 const ACTIVE = ["unverified", "funding", "target_met", "eligible", "launch_pending", "launch_blocked", "live", "trading_ended", "resolution_pending"];
 
-async function checkProgram() {
+async function checkProgram(network: Network) {
   const deployment = await core.protocol(network).verifyDeployment();
-  if (programDeploySlot && deployment.programDataHash !== programDeploySlot) {
+  const previous = programDeploySlot.get(network);
+  if (previous && deployment.programDataHash !== previous) {
     // The program was upgraded while we were running: stop new writes until someone looks.
     await core.db
       .insert(schema.writePolicies)
@@ -38,12 +39,12 @@ async function checkProgram() {
         target: schema.writePolicies.network,
         set: { paused: true, reason: "The on-chain program changed. New transactions are paused pending review.", updatedBy: "indexer", updatedAt: new Date() },
       });
-    core.log.error({ from: programDeploySlot, to: deployment.programDataHash }, "ALERT program changed, writes paused");
+    core.log.error({ network, from: previous, to: deployment.programDataHash }, "ALERT program changed, writes paused");
   }
-  programDeploySlot = deployment.programDataHash;
+  programDeploySlot.set(network, deployment.programDataHash);
 }
 
-async function tick() {
+async function tick(network: Network) {
   await reconcileOpenOperations(core, network);
   const campaigns = await core.db
     .select()
@@ -69,28 +70,34 @@ async function tick() {
   }
   await reconcileFinality(core, network);
   await processOutbox(core, network);
-  await deliverDueWebhooks(core);
+  await heartbeat(core, network, "indexer", true, { campaigns: campaigns.length, failures, releaseSha: core.releaseSha });
+}
 
+/** Network-independent housekeeping. */
+async function housekeeping() {
+  await deliverDueWebhooks(core);
   await core.db.delete(schema.authChallenges).where(lt(schema.authChallenges.expiresAt, new Date(Date.now() - 3600_000)));
   await core.db.delete(schema.quotes).where(lt(schema.quotes.expiresAt, new Date(Date.now() - 3600_000)));
   // Signed bytes are kept only while an exact rebroadcast could still matter.
   await core.db.execute(sql`update tx_operations set signed_tx = null where signed_tx is not null and updated_at < now() - interval '1 hour'`);
-
-  await heartbeat(core, network, "indexer", true, { campaigns: campaigns.length, failures, releaseSha: core.releaseSha });
 }
 
 async function main() {
-  await checkProgram();
-  core.log.info("indexer started");
+  for (const network of env.WORKER_NETWORKS) await checkProgram(network);
+  core.log.info({ networks: env.WORKER_NETWORKS }, "indexer started");
   let rounds = 0;
   while (!stopping) {
-    try {
-      if (rounds++ % 40 === 39) await checkProgram();
-      await tick();
-    } catch (error) {
-      core.log.error({ err: (error as Error).message }, "indexer tick failed");
-      await heartbeat(core, network, "indexer", false, {}, (error as Error).message.slice(0, 200)).catch(() => {});
+    const recheck = rounds++ % 40 === 39;
+    for (const network of env.WORKER_NETWORKS) {
+      try {
+        if (recheck) await checkProgram(network);
+        await tick(network);
+      } catch (error) {
+        core.log.error({ network, err: (error as Error).message }, "indexer tick failed");
+        await heartbeat(core, network, "indexer", false, {}, (error as Error).message.slice(0, 200)).catch(() => {});
+      }
     }
+    await housekeeping().catch((error) => core.log.error({ err: (error as Error).message }, "housekeeping failed"));
     await new Promise((resolve) => setTimeout(resolve, env.INDEXER_INTERVAL_MS));
   }
   await core.close();

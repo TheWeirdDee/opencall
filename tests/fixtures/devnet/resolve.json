@@ -1,0 +1,102 @@
+{
+ "signature": "5F1EApM7W371M7E3kRr9DzXg4wSkJ8S9z1LFoC7jPmobhhJzeMDXqiBKYJBXAB1KGKT8ZuPBZsns7kQrNSFQk2rf",
+ "recorded": {
+  "type": "resolve",
+  "actor": "GmQncxKM6c2g595AYjotrvxjkswUstVsGvoNR4YVaYnZ",
+  "inputRaw": null,
+  "outputRaw": null,
+  "feeDaoRaw": null,
+  "feeCreatorRaw": null
+ },
+ "transaction": {
+  "blockTime": 1796644128,
+  "meta": {
+   "computeUnitsConsumed": 9075,
+   "costUnits": 10774,
+   "err": null,
+   "fee": 5000,
+   "innerInstructions": [],
+   "logMessages": [
+    "Program ComputeBudget111111111111111111111111111111 invoke [1]",
+    "Program ComputeBudget111111111111111111111111111111 success",
+    "Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y invoke [1]",
+    "Program log: Instruction: ResolveMarket",
+    "Program log: Market 128016305928745 resolved: winning_side=Yes",
+    "Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y consumed 8925 of 599850 compute units",
+    "Program GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y success"
+   ],
+   "postBalances": [
+    5374359275,
+    1470325,
+    1,
+    1141440
+   ],
+   "postTokenBalances": [],
+   "preBalances": [
+    5374364275,
+    1470325,
+    1,
+    1141440
+   ],
+   "preTokenBalances": [],
+   "rewards": [],
+   "status": {
+    "Ok": null
+   }
+  },
+  "slot": 530452393,
+  "transaction": {
+   "message": {
+    "accountKeys": [
+     {
+      "pubkey": "GmQncxKM6c2g595AYjotrvxjkswUstVsGvoNR4YVaYnZ",
+      "signer": true,
+      "source": "transaction",
+      "writable": true
+     },
+     {
+      "pubkey": "Bsm6L6uhkB3rkkp1aPPZuxaKzBqiNCHGQ51ASMZ2vuHE",
+      "signer": false,
+      "source": "transaction",
+      "writable": true
+     },
+     {
+      "pubkey": "ComputeBudget111111111111111111111111111111",
+      "signer": false,
+      "source": "transaction",
+      "writable": false
+     },
+     {
+      "pubkey": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+      "signer": false,
+      "source": "transaction",
+      "writable": false
+     }
+    ],
+    "instructions": [
+     {
+      "accounts": [],
+      "data": "JzwPro",
+      "programId": "ComputeBudget111111111111111111111111111111",
+      "stackHeight": 1
+     },
+     {
+      "accounts": [
+       "GmQncxKM6c2g595AYjotrvxjkswUstVsGvoNR4YVaYnZ",
+       "Bsm6L6uhkB3rkkp1aPPZuxaKzBqiNCHGQ51ASMZ2vuHE"
+      ],
+      "data": "2yVtthFc6zZNf",
+      "programId": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+      "stackHeight": 1
+     }
+    ],
+    "recentBlockhash": "3XWdcMk7Msv7tAximK2XfKQJpF5ZtrjsA5HH97oj8ZXy"
+   },
+   "signatures": [
+    "5F1EApM7W371M7E3kRr9DzXg4wSkJ8S9z1LFoC7jPmobhhJzeMDXqiBKYJBXAB1KGKT8ZuPBZsns7kQrNSFQk2rf"
+   ]
+  },
+  "transactionIndex": 5,
+  "version": "legacy"
+ }
+}
