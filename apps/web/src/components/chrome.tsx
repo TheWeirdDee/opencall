@@ -5,11 +5,12 @@ import { Mark, Menu } from "./icons";
 export const REPOSITORY = "https://github.com/TheWeirdDee/opencall";
 
 const nav = [
-  { href: "/#how", label: "How it works" },
-  { href: "/#why-solana", label: "Why Solana" },
   { href: "/devnet/explore", label: "Explore" },
+  { href: "/devnet/try", label: "Try devnet" },
+  { href: "/devnet/evidence", label: "Evidence" },
+  { href: "/#how", label: "How it works" },
   { href: "/docs", label: "Docs" },
-  { href: "/#faq", label: "FAQ" },
+  { href: "/status", label: "Status" },
 ];
 
 export function Logo() {
@@ -27,7 +28,7 @@ export function MarketingHeader() {
     >
       <div className="relative mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
       <Logo />
-      <nav aria-label="Main" className="hidden items-center gap-7 text-sm text-muted lg:flex">
+      <nav aria-label="Main" className="hidden items-center gap-5 text-sm text-muted lg:flex">
         {nav.map((item) => (
           <Link key={item.href} href={item.href} className="hover:text-ink">
             {item.label}
@@ -44,7 +45,7 @@ export function MarketingHeader() {
           <Menu />
           <span className="sr-only">Menu</span>
         </summary>
-        <nav aria-label="Main" className="absolute inset-x-4 top-20 grid gap-1 rounded-card border border-line bg-panel p-3 shadow-2xl">
+        <nav aria-label="Main" className="absolute inset-x-4 top-20 grid max-h-[calc(100dvh-6rem)] gap-1 overflow-y-auto rounded-card border border-line bg-panel p-3 shadow-2xl">
           {nav.map((item) => (
             <Link key={item.href} href={item.href} className="rounded-xl px-4 py-3 text-ink hover:bg-raised">
               {item.label}

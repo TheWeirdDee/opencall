@@ -37,6 +37,10 @@ export function AppHeader() {
     { href: `/${network}/explore`, label: "Explore" },
     { href: `/${network}/portfolio`, label: "Portfolio" },
     { href: `/${network}/activity`, label: "Activity" },
+    { href: `/${network}/evidence`, label: "Evidence" },
+    ...(network === "devnet" ? [{ href: "/devnet/try", label: "Try devnet" }] : []),
+    { href: "/docs", label: "Docs" },
+    { href: "/status", label: "Status" },
   ];
   const operatorOf = me?.memberships[0];
   return (
@@ -45,7 +49,7 @@ export function AppHeader() {
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
         <Logo />
         <Badge tone={network === "devnet" ? "amber" : "danger"}>{network === "devnet" ? "Devnet" : "Mainnet"}</Badge>
-        <nav aria-label="App" className="ml-4 hidden items-center gap-1 text-sm lg:flex">
+        <nav aria-label="App" className="ml-4 hidden items-center gap-1 text-sm xl:flex">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -71,14 +75,14 @@ export function AppHeader() {
           )}
           <WalletButton />
           <SignOutButton />
-          <button type="button" className="grid min-h-11 min-w-11 place-items-center rounded-md border border-line lg:hidden" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="mobile-nav">
+          <button type="button" className="grid min-h-11 min-w-11 place-items-center rounded-md border border-line xl:hidden" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="mobile-nav">
             <Menu />
             <span className="sr-only">Menu</span>
           </button>
         </div>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="App" className="grid gap-1 border-t border-line px-4 py-3 lg:hidden">
+        <nav id="mobile-nav" aria-label="App" className="grid max-h-[calc(100dvh-6rem)] gap-1 overflow-y-auto border-t border-line px-4 py-3 xl:hidden">
           {[
             ...links,
             ...(operatorOf ? [{ href: `/${network}/app/${operatorOf.slug}`, label: "Operator" }] : []),
