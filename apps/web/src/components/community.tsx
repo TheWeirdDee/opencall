@@ -168,6 +168,7 @@ export function RequestForm({ slug, initial, requestId, revision }: { slug: stri
         throw new Error("Check the highlighted fields.");
       }
       setErrors({});
+      if (!requestId && !workspace.data) throw new Error(workspace.isError ? "This community could not be found. Check the link and try again." : "The community is still loading. Try again in a moment.");
       await ensureSession();
       return requestId
         ? send<RequestDto>(network, "PATCH", `/requests/${requestId}`, { ...parsed.data, revision })
